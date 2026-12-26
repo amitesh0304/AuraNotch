@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "AuraNotch.App": {
+      "commandName": "Project",
+      "debugEngines": "managed"
+    }
+  }
+}

@@ -1,0 +1,122 @@
+﻿<UserControl x:Class="AuraNotch.App.Views.Modules.TimersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             MinHeight="190">
+
+    <UserControl.Resources>
+        <SolidColorBrush x:Key="Accent" Color="#C0F06E"/>
+        <SolidColorBrush x:Key="Surface" Color="#2A231F"/>
+        <SolidColorBrush x:Key="Muted" Color="#A89F98"/>
+
+        <Style x:Key="TimerButton" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource Surface}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="12,7"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="12,8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header and mode selection -->
+        <Grid>
+            <StackPanel>
+                <TextBlock Text="Focus Timer"
+                           Foreground="White"
+                           FontSize="17"
+                           FontWeight="Bold"/>
+
+                <TextBlock Text="Make every minute count"
+                           Foreground="{StaticResource Muted}"
+                           FontSize="10"
+                           Margin="0,3,0,0"/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center">
+                <Button Content="Countdown"
+                        Style="{StaticResource TimerButton}"
+                        Margin="0,0,5,0"/>
+
+                <Button Content="Pomodoro"
+                        Style="{StaticResource TimerButton}"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Timer display -->
+        <StackPanel Grid.Row="1"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+
+            <TextBlock x:Name="TimerDisplay"
+                       Text="25:00"
+                       Foreground="White"
+                       FontSize="48"
+                       FontWeight="Bold"
+                       HorizontalAlignment="Center"
+                       FontFamily="Segoe UI"/>
+
+            <TextBlock Text="FOCUS SESSION"
+                       Foreground="{StaticResource Accent}"
+                       FontSize="9"
+                       FontWeight="SemiBold"
+                       HorizontalAlignment="Center"
+                       Margin="0,2,0,0"/>
+        </StackPanel>
+
+        <!-- Presets and controls -->
+        <StackPanel Grid.Row="2">
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Center"
+                        Margin="0,0,0,10">
+
+                <Button Content="5m"
+                        Style="{StaticResource TimerButton}"
+                        Margin="3,0"/>
+
+                <Button Content="15m"
+                        Style="{StaticResource TimerButton}"
+                        Margin="3,0"/>
+
+                <Button Content="25m"
+                        Background="{StaticResource Accent}"
+                        Foreground="#14180E"
+                        BorderThickness="0"
+                        Padding="12,7"
+                        FontSize="10"
+                        FontWeight="Bold"
+                        Margin="3,0"/>
+
+                <Button Content="45m"
+                        Style="{StaticResource TimerButton}"
+                        Margin="3,0"/>
+            </StackPanel>
+
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Center">
+
+                <Button Content="Reset"
+                        Style="{StaticResource TimerButton}"
+                        Margin="4,0"/>
+
+                <Button Content="Start"
+                        Background="{StaticResource Accent}"
+                        Foreground="#14180E"
+                        BorderThickness="0"
+                        Padding="22,8"
+                        FontSize="11"
+                        FontWeight="Bold"
+                        Margin="4,0"/>
+            </StackPanel>
+        </StackPanel>
+
+    </Grid>
+</UserControl>

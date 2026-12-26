@@ -1,0 +1,15 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.cache
+
+# Build results
+bin/
+obj/
+*.dll
+*.exe
+
+# WebView2 runtime data
+*.WebView2/
+EBWebView/

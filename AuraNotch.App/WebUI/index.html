@@ -1,0 +1,2733 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8">
+			<meta name="viewport" content="width=device-width, initial-scale=1.0">
+				<title>AuraNotch</title>
+
+				<link rel="preconnect" href="https://fonts.googleapis.com">
+					<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+						<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+
+							<style>
+								:root {
+								--bg-expanded: rgba(28, 23, 20, 0.90);
+								--surface: rgba(43, 36, 32, 0.72);
+								--accent: #E6E0DA;
+								--accent-rgb: 230, 224, 218;
+								--on-accent: #14180E;
+								--text: #FFFFFF;
+								--muted: #A89F98;
+								--track: rgba(255, 255, 255, 0.16);
+
+								--island-width: 460px;
+								--island-height: 148px;
+
+								--bar-width: 180px;
+								--bar-height: 2px;
+								--top-distance: 1px;
+
+								--morph-duration: 380ms;
+								--morph-easing: cubic-bezier(0.4, 0, 0.2, 1);
+								--spring: cubic-bezier(0.32, 0.72, 0, 1);
+
+								--font: 'Nunito', 'Segoe UI Rounded', 'Segoe UI', sans-serif;
+								}
+
+								.no-accent-transition .timeline-progress,
+								.no-accent-transition .play-button,
+								.no-accent-transition .playing-badge,
+								.no-accent-transition .track-artist,
+								.no-accent-transition .lyric-line {
+								transition: none !important;
+								}
+
+								* {
+								box-sizing: border-box;
+								margin: 0;
+								padding: 0;
+								user-select: none;
+								}
+
+								html, body {
+								width: 100%;
+								height: 100%;
+								overflow: hidden;
+								background: transparent;
+								font-family: var(--font);
+								color: var(--text);
+								}
+
+								button {
+								font: inherit;
+								border: none;
+								outline: none;
+								background: transparent;
+								cursor: pointer;
+								}
+
+								/* HOVER ZONE */
+
+								.hover-zone {
+								width: 182px;
+								height: 4px;
+								margin: 0 auto;
+								padding-top: var(--top-distance);
+								display: flex;
+								justify-content: center;
+								}
+
+								.hover-zone.open {
+								width: var(--island-width);
+								height: calc(var(--island-height) + 6px);
+								background: rgba(0, 0, 0, 0.01);
+								}
+								/* ISLAND */
+
+								.notch {
+								position: relative;
+								width: var(--bar-width);
+								height: var(--bar-height);
+								margin: 0 auto;
+								flex-shrink: 0;
+
+								background: #000;
+								border-radius: 2px;
+								overflow: hidden;
+								transform-origin: top center;
+
+								box-shadow: inset 0 0 0 0 rgba(255, 255, 255, 0);
+								will-change: width, height, border-radius;
+
+								transition:
+								width var(--morph-duration) var(--spring),
+								height var(--morph-duration) var(--spring),
+								border-radius var(--morph-duration) var(--spring),
+								background-color 320ms var(--morph-easing),
+								box-shadow 320ms var(--morph-easing);
+								}
+
+								.notch.open {
+								width: var(--island-width);
+								height: var(--island-height);
+
+								background: var(--bg-expanded);
+								border-radius: 20px;
+
+								backdrop-filter: blur(24px) saturate(145%);
+								-webkit-backdrop-filter: blur(24px) saturate(145%);
+
+								box-shadow:
+								0 8px 32px rgba(0, 0, 0, 0.28),
+								inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+								inset 0 1px 0 rgba(255, 255, 255, 0.08);
+								}
+
+								/* CONTENT */
+
+								.notch-content {
+								position: absolute;
+								top: 0;
+								left: 50%;
+								width: var(--island-width);
+								height: var(--island-height);
+								transform: translateX(-50%) translateY(-6px);
+
+								padding: 9px 16px;
+
+								display: flex;
+								flex-direction: column;
+								opacity: 0;
+								pointer-events: none;
+								transition:
+								opacity 120ms ease,
+								transform 180ms var(--morph-easing);
+								}
+
+								.notch.open .notch-content {
+								opacity: 1;
+								transform: translateX(-50%) translateY(0);
+								pointer-events: auto;
+								transition:
+								opacity 220ms ease 180ms,
+								transform 280ms var(--spring) 140ms;
+								}
+
+								/* HEADER */
+
+								.top-header {
+								height: 21px;
+								min-height: 21px;
+
+								display: grid;
+								grid-template-columns: 1fr auto 1fr;
+								align-items: center;
+								flex-shrink: 0;
+								}
+
+								.network-info {
+								display: flex;
+								align-items: center;
+								gap: 8px;
+								color: #CFC7C0;
+								font-size: 9px;
+								font-weight: 800;
+								white-space: nowrap;
+								font-variant-numeric: tabular-nums;
+								}
+
+								.navigation {
+								display: flex;
+								align-items: center;
+								justify-content: center;
+								gap: 8px;
+								}
+
+								.nav-button {
+								width: 17px;
+								height: 17px;
+								border-radius: 6px;
+								color: #C7BFB8;
+
+								display: grid;
+								place-items: center;
+								position: relative;
+
+								transition: color 150ms ease, transform 160ms var(--spring);
+								}
+
+								.nav-button:hover {
+								color: white;
+								transform: scale(1.1);
+								}
+
+								.nav-button:active {
+								transform: scale(0.92);
+								}
+
+								.nav-button.active {
+								color: white;
+								}
+
+
+
+								.nav-button svg {
+								width: 12px;
+								height: 12px;
+								stroke: currentColor;
+								fill: none;
+								stroke-width: 1.8;
+								stroke-linecap: round;
+								stroke-linejoin: round;
+								}
+
+								.battery-info {
+								display: flex;
+								align-items: center;
+								justify-content: flex-end;
+								gap: 4px;
+								color: #E6E0DA;
+								font-size: 9px;
+								font-weight: 800;
+								}
+
+								.battery-info > svg {
+								width: 10px;
+								height: 10px;
+								fill: currentColor;
+								}
+
+								.pin-button {
+								width: 16px;
+								height: 16px;
+								margin-right: 4px;
+								border-radius: 5px;
+								color: #C7BFB8;
+								display: grid;
+								place-items: center;
+								transition: color 160ms ease, transform 180ms var(--spring), background 160ms ease;
+								}
+
+								.pin-button:hover {
+								color: #FFFFFF;
+								transform: scale(1.1);
+								}
+
+								.pin-button.pinned {
+								color: var(--accent);
+								transform: rotate(-45deg);
+								}
+
+								.pin-button svg {
+								width: 11px;
+								height: 11px;
+								stroke: currentColor;
+								fill: none;
+								stroke-width: 1.9;
+								stroke-linecap: round;
+								stroke-linejoin: round;
+								}
+
+								.pin-button.pinned svg {
+								fill: currentColor;
+								}
+
+								/* MEDIA STAGE */
+
+								.media-stage {
+								position: relative;
+								flex: 1;
+								min-height: 0;
+								margin-top: 7px;
+
+								display: flex;
+								gap: 0;
+								overflow: hidden;
+								}
+
+								.media-left {
+								position: relative;
+								width: 100%;
+								min-width: 0;
+								flex-shrink: 0;
+								padding-bottom: 26px;
+
+								display: flex;
+								flex-direction: column;
+								justify-content: flex-start;
+								overflow: hidden;
+
+								transition:
+								width 320ms var(--morph-easing),
+								padding-right 320ms var(--morph-easing);
+								}
+
+								.media-top {
+								position: relative;
+								display: flex;
+								align-items: center;
+								justify-content: space-between;
+								gap: 10px;
+								min-width: 0;
+								}
+
+								.media-identity {
+								display: flex;
+								align-items: center;
+								flex: 1;
+								min-width: 0;
+								transition: opacity 150ms ease, transform 180ms var(--morph-easing);
+								}
+
+								.media-identity.switching {
+								opacity: 0.25;
+								transform: translateY(2px);
+								}
+
+								/* ALBUM ART */
+
+								.album-art {
+								width: 53px;
+								height: 53px;
+								flex-shrink: 0;
+								margin-right: 11px;
+
+								border-radius: 11px;
+								background: radial-gradient(circle at 25% 25%, #6B3CE9, #2A1E4D 55%, #121526);
+
+								display: grid;
+								place-items: center;
+								position: relative;
+
+								border: 1px solid rgba(255, 255, 255, 0.08);
+								box-shadow: 0 5px 12px rgba(0, 0, 0, 0.4);
+
+								transition:
+								width 320ms var(--morph-easing),
+								height 320ms var(--morph-easing),
+								margin 320ms var(--morph-easing),
+								border-radius 320ms var(--morph-easing),
+								background 260ms ease;
+								}
+
+								.album-art img {
+								width: 100%;
+								height: 100%;
+								object-fit: cover;
+								border-radius: inherit;
+								display: none;
+								}
+
+								.album-placeholder {
+								font-size: 21px;
+								color: rgba(255, 255, 255, 0.85);
+								transition: font-size 320ms var(--morph-easing);
+								}
+
+								.playing-badge {
+								position: absolute;
+								bottom: -4px;
+								right: -4px;
+								width: 18px;
+								height: 18px;
+								border-radius: 50%;
+								background: var(--accent);
+
+								display: flex;
+								align-items: center;
+								justify-content: center;
+
+								box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+								transition:
+								background-color 420ms ease,
+								width 320ms var(--morph-easing),
+								height 320ms var(--morph-easing),
+								bottom 320ms var(--morph-easing),
+								right 320ms var(--morph-easing),
+								opacity 180ms ease;
+								}
+
+								.notch.no-source .playing-badge {
+								opacity: 0;
+								pointer-events: none;
+								}
+
+								.equalizer {
+								display: flex;
+								align-items: center;
+								gap: 1.5px;
+								height: 10px;
+								transition: transform 320ms var(--morph-easing);
+								}
+
+								.equalizer span {
+								width: 2px;
+								height: 7px;
+								border-radius: 2px;
+								background: var(--on-accent);
+								animation: equalize 750ms ease-in-out infinite alternate;
+								}
+
+								.equalizer span:nth-child(2) {
+								animation-delay: 160ms;
+								height: 10px;
+								}
+
+								.equalizer span:nth-child(3) {
+								animation-delay: 320ms;
+								height: 5px;
+								}
+
+								.equalizer.paused span {
+								animation-play-state: paused;
+								}
+
+								@keyframes equalize {
+								from { transform: scaleY(0.35); }
+								to { transform: scaleY(1); }
+								}
+
+								/* TRACK DETAILS */
+
+								.track-details {
+								flex: 1;
+								min-width: 0;
+								}
+
+								.track-title {
+								color: white;
+								font-size: 14px;
+								font-weight: 900;
+								line-height: 1.25;
+								white-space: nowrap;
+								overflow: hidden;
+								text-overflow: ellipsis;
+								letter-spacing: -0.2px;
+								transition: font-size 320ms var(--morph-easing);
+								}
+
+								.artist-row {
+								display: flex;
+								align-items: center;
+								gap: 6px;
+								margin: 3px 0 4px;
+								min-width: 0;
+								min-height: 16px;
+								transition: margin 320ms var(--morph-easing);
+								}
+
+								.track-artist {
+								color: var(--accent);
+								font-size: 10px;
+								font-weight: 800;
+								white-space: nowrap;
+								overflow: hidden;
+								text-overflow: ellipsis;
+								transition: font-size 320ms var(--morph-easing), color 220ms ease;
+								}
+
+								.lyrics-button {
+								height: 18px;
+								padding: 0 7px;
+								border-radius: 999px;
+								background: var(--surface);
+								border: 1px solid rgba(255, 255, 255, 0.08);
+								color: #E6E0DA;
+								font-size: 9px;
+								font-weight: 800;
+
+								display: inline-flex;
+								align-items: center;
+								gap: 3px;
+								flex-shrink: 0;
+
+								transition:
+								background 200ms ease,
+								color 200ms ease,
+								height 260ms var(--morph-easing),
+								font-size 260ms var(--morph-easing),
+								padding 260ms var(--morph-easing),
+								opacity 180ms ease,
+								transform 140ms var(--spring);
+								}
+
+								.lyrics-button:active {
+								transform: scale(0.92);
+								}
+
+								.lyrics-button svg {
+								width: 9px;
+								height: 9px;
+								}
+
+								.notch.no-source .lyrics-button {
+								opacity: 0.4;
+								pointer-events: none;
+								}
+
+								.notch.lyrics-mode .lyrics-button {
+								background: var(--accent);
+								color: var(--on-accent);
+								height: 16px;
+								font-size: 8px;
+								padding: 0 5px;
+								}
+
+								.sync-button {
+								height: 16px;
+								padding: 0 5px;
+								border-radius: 999px;
+								background: var(--surface);
+								border: 1px solid rgba(255, 255, 255, 0.12);
+								color: #E6E0DA;
+								font-size: 8px;
+								font-weight: 800;
+
+								display: none;
+								align-items: center;
+								gap: 3px;
+								flex-shrink: 0;
+
+								transition:
+								background 180ms ease,
+								color 180ms ease,
+								border-color 180ms ease,
+								transform 140ms var(--spring);
+								}
+
+								.sync-button:hover {
+								background: rgba(255, 255, 255, 0.14);
+								color: #FFFFFF;
+								}
+
+								.sync-button:active {
+								transform: scale(0.92);
+								}
+
+								.sync-button svg {
+								width: 9px;
+								height: 9px;
+								}
+
+								.notch.lyrics-mode .sync-button {
+								display: inline-flex;
+								}
+
+								/* DYNAMIC MEDIA SOURCE SELECTOR */
+
+								.source-selector {
+								display: flex;
+								align-items: center;
+								gap: 5px;
+								max-width: 100%;
+								max-height: 24px;
+								padding: 2px 0;
+								opacity: 1;
+								overflow-x: auto;
+								overflow-y: hidden;
+								scrollbar-width: none;
+								transition:
+								max-height 320ms var(--morph-easing),
+								padding 320ms var(--morph-easing),
+								opacity 220ms ease;
+								}
+
+								.source-selector::-webkit-scrollbar {
+								display: none;
+								}
+
+								.source-chip {
+								--chip-accent: #C0F06E;
+								--chip-bg: rgba(255, 255, 255, 0.07);
+								--chip-bg-selected: rgba(192, 240, 110, 0.22);
+								--chip-border: rgba(255, 255, 255, 0.10);
+								--chip-border-selected: rgba(192, 240, 110, 0.65);
+
+								height: 17px;
+								padding: 0 7px;
+								border-radius: 999px;
+								background: var(--chip-bg);
+								border: 1px solid var(--chip-border);
+								color: #CFC7C0;
+								font-size: 8px;
+								font-weight: 800;
+
+								display: inline-flex;
+								align-items: center;
+								justify-content: center;
+								gap: 4px;
+								flex-shrink: 0;
+								white-space: nowrap;
+
+								transition:
+								background 180ms ease,
+								border-color 180ms ease,
+								color 180ms ease,
+								transform 160ms var(--spring);
+								}
+
+								.source-chip:hover {
+								color: #FFFFFF;
+								background: rgba(255, 255, 255, 0.14);
+								transform: translateY(-0.5px);
+								}
+
+								.source-chip.selected {
+								color: #FFFFFF;
+								background: var(--chip-bg-selected);
+								border-color: var(--chip-border-selected);
+								}
+
+								.source-dot {
+								width: 5px;
+								height: 5px;
+								border-radius: 50%;
+								background: var(--chip-accent);
+								flex-shrink: 0;
+								opacity: 0.72;
+								transition: opacity 180ms ease, transform 180ms var(--spring);
+								}
+
+								.source-chip.selected .source-dot {
+								opacity: 1;
+								transform: scale(1.15);
+								}
+
+								.source-chip.chrome-chip .source-dot {
+								background: conic-gradient(from 0deg, #4285F4 0 90deg, #34A853 90deg 180deg, #FBBC05 180deg 270deg, #EA4335 270deg 360deg);
+								}
+
+								.source-chip.edge-chip .source-dot {
+								background: linear-gradient(135deg, #0078D4, #00C4B4);
+								}
+
+								.source-empty-label {
+								height: 17px;
+								padding: 0 7px;
+								border-radius: 999px;
+								background: var(--surface);
+								border: 1px solid rgba(255, 255, 255, 0.06);
+								color: var(--muted);
+								font-size: 8px;
+								font-weight: 800;
+								display: inline-flex;
+								align-items: center;
+								white-space: nowrap;
+								}
+
+								/* PLAYBACK CONTROLS + MICRO-INTERACTIONS */
+
+								.controls-group {
+								display: flex;
+								flex-direction: column;
+								align-items: center;
+								justify-content: center;
+								gap: 6px;
+								flex-shrink: 0;
+
+								transform: translateX(0);
+								opacity: 1;
+
+								transition:
+								transform 220ms cubic-bezier(0.4, 0, 0.2, 1),
+								opacity 180ms ease;
+
+								will-change: transform, opacity;
+								}
+
+								.notch.no-source .controls-group {
+								opacity: 0.45;
+								pointer-events: none;
+								}
+
+								.controls-group.exit-right {
+								transform: translateX(120px);
+								opacity: 0;
+								transition:
+								transform 180ms cubic-bezier(0.4, 0, 1, 1),
+								opacity 150ms ease;
+								}
+
+								.controls-group.exit-left {
+								transform: translateX(-120px);
+								opacity: 0;
+								transition:
+								transform 180ms cubic-bezier(0.4, 0, 1, 1),
+								opacity 150ms ease;
+								}
+
+								.controls-group.prep-left {
+								transform: translateX(-120px);
+								opacity: 0;
+								transition: none;
+								}
+
+								.controls-group.prep-right {
+								transform: translateX(120px) !important;
+								opacity: 0 !important;
+								transition: none !important;
+								}
+
+								.controls-group.controls-hidden {
+								position: absolute !important;
+								right: 0;
+								opacity: 0 !important;
+								pointer-events: none !important;
+								transition: none !important;
+								}
+
+								.playback-controls {
+								display: flex;
+								align-items: center;
+								justify-content: center;
+								gap: 10px;
+								}
+
+								.control-button {
+								color: white;
+								display: grid;
+								place-items: center;
+								padding: 2px;
+								opacity: 0.9;
+								will-change: transform, opacity;
+								transition:
+								transform 180ms var(--spring),
+								opacity 160ms ease,
+								filter 160ms ease;
+								}
+
+								.control-button:hover {
+								opacity: 1;
+								filter: brightness(1.18);
+								transform: scale(1.06);
+								}
+
+								.control-button svg {
+								width: 16px;
+								height: 16px;
+								fill: currentColor;
+								}
+
+								.play-button {
+								width: 34px;
+								height: 34px;
+								border-radius: 50%;
+								background: var(--accent);
+								color: var(--on-accent);
+								display: grid;
+								place-items: center;
+								will-change: transform, filter;
+								transition:
+								background-color 420ms ease,
+								color 420ms ease,
+								transform 180ms var(--spring),
+								filter 160ms ease;
+								}
+
+								.play-button:hover {
+								filter: brightness(1.06);
+								}
+
+								.play-button svg {
+								width: 15px;
+								height: 15px;
+								fill: currentColor;
+								transform-origin: center;
+								transition: transform 180ms var(--spring), opacity 140ms ease;
+								}
+
+								.play-button.is-swapping svg {
+								opacity: 0.35;
+								transform: scale(0.75);
+								}
+
+								@keyframes btn-nudge-left {
+								0%   { transform: translateX(0); }
+								35%  { transform: translateX(-6px); }
+								100% { transform: translateX(0); }
+								}
+
+								@keyframes btn-nudge-right {
+								0%   { transform: translateX(0); }
+								35%  { transform: translateX(6px); }
+								100% { transform: translateX(0); }
+								}
+
+								@keyframes btn-press {
+								0%   { transform: scale(1); }
+								35%  { transform: scale(0.9); }
+								100% { transform: scale(1); }
+								}
+
+								.control-button.anim-prev {
+								animation: btn-nudge-left 230ms cubic-bezier(0.22, 1, 0.36, 1);
+								}
+
+								.control-button.anim-next {
+								animation: btn-nudge-right 230ms cubic-bezier(0.22, 1, 0.36, 1);
+								}
+
+								.play-button.anim-press {
+								animation: btn-press 220ms cubic-bezier(0.22, 1, 0.36, 1);
+								}
+
+								/* VOLUME */
+
+								.volume-control {
+								position: relative;
+								display: flex;
+								align-items: center;
+								justify-content: center;
+								align-self: center;
+								gap: 5px;
+								min-height: 14px;
+								transform: translate(-3px, 4px);
+								}
+
+								.volume-value {
+								position: absolute;
+								right: calc(100% + 5px);
+								top: 50%;
+								transform: translate(4px, calc(-50% + 4px));
+
+								font-size: 8px;
+								font-weight: 800;
+								color: var(--accent);
+								font-variant-numeric: tabular-nums;
+								white-space: nowrap;
+								pointer-events: none;
+
+								opacity: 0;
+								transition:
+								opacity 180ms ease,
+								transform 180ms var(--morph-easing);
+								}
+								.volume-value.visible {
+								opacity: 1;
+								transform: translate(0, calc(-50% + 4px));
+								}
+
+								.volume-control svg {
+								width: 12px;
+								height: 12px;
+								stroke: var(--muted);
+								flex-shrink: 0;
+								transform: translateY(4px);
+								}
+
+								.volume-slider {
+								--volume-progress: 68%;
+
+								width: 54px;
+								height: 12px;
+								appearance: none;
+								-webkit-appearance: none;
+								background: transparent;
+								cursor: pointer;
+								accent-color: var(--accent);
+								touch-action: none;
+								transform: translateY(4px);
+								}
+
+								.volume-slider::-webkit-slider-runnable-track {
+								height: 4px;
+								border-radius: 99px;
+								background: linear-gradient(
+								to right,
+								var(--accent) 0%,
+								var(--accent) var(--volume-progress),
+								rgba(255, 255, 255, 0.25) var(--volume-progress),
+								rgba(255, 255, 255, 0.25) 100%
+								);
+								}
+
+								.volume-slider::-webkit-slider-thumb {
+								appearance: none;
+								-webkit-appearance: none;
+								width: 9px;
+								height: 9px;
+								margin-top: -2.5px;
+								border-radius: 50%;
+								background: white;
+								border: none;
+								}
+
+								/* UNIFIED MORPHING TIMELINE (ONE BAR, THREE STATES) */
+
+								.timeline {
+								position: absolute;
+								left: 0;
+								bottom: 0;
+								width: 100%;
+								z-index: 10;
+								pointer-events: none;
+
+								transition:
+								left var(--morph-duration) var(--spring),
+								width var(--morph-duration) var(--spring),
+								bottom var(--morph-duration) var(--spring),
+								opacity 180ms ease;
+								}
+
+								.timeline-wrap {
+								position: relative;
+								height: var(--bar-height);
+								display: flex;
+								align-items: center;
+								transition: height var(--morph-duration) var(--spring);
+								}
+
+								.timeline-bar {
+								width: 100%;
+								height: var(--bar-height);
+								background: #000;
+								border-radius: 999px;
+								overflow: hidden;
+								position: relative;
+								transition:
+								height 320ms var(--morph-easing),
+								background-color 280ms var(--morph-easing);
+								}
+
+								.timeline-progress {
+								width: var(--playback-progress, 0%);
+								height: 100%;
+								background: var(--accent);
+								border-radius: 999px;
+								pointer-events: none;
+								transition: background-color 420ms ease;
+								}
+
+
+
+								.timeline-input {
+								position: absolute;
+								inset: 0;
+								z-index: 2;
+								width: 100%;
+								height: 100%;
+								margin: 0;
+								appearance: none;
+								-webkit-appearance: none;
+								background: transparent;
+								cursor: pointer;
+								touch-action: none;
+								pointer-events: none;
+								opacity: 0;
+								transition: opacity 180ms ease;
+								}
+
+								.timeline-input::-webkit-slider-runnable-track {
+								height: 12px;
+								background: transparent;
+								}
+
+								.timeline-input::-webkit-slider-thumb {
+								appearance: none;
+								-webkit-appearance: none;
+								width: 9px;
+								height: 9px;
+								margin-top: 1.5px;
+								border-radius: 50%;
+								background: white;
+								border: 1px solid rgba(0, 0, 0, 0.2);
+								transition:
+								width 320ms var(--morph-easing),
+								height 320ms var(--morph-easing),
+								margin-top 320ms var(--morph-easing);
+								}
+
+								.timeline-times {
+								display: flex;
+								justify-content: space-between;
+								color: var(--muted);
+								font-size: 8px;
+								line-height: 10px;
+								font-weight: 800;
+								font-variant-numeric: tabular-nums;
+
+								height: 0;
+								opacity: 0;
+								overflow: hidden;
+								transition:
+								opacity 160ms ease,
+								height var(--morph-duration) var(--spring),
+								font-size 320ms var(--morph-easing);
+								}
+
+								/* STATE 2: EXPANDED MEDIA CONTROLLER */
+
+								.notch.open .timeline {
+								left: 16px;
+								bottom: 9px;
+								width: calc(100% - 32px);
+								pointer-events: auto;
+								}
+
+								.notch.open .timeline-wrap {
+								height: 12px;
+								}
+
+								.notch.open .timeline-bar {
+								height: 4px;
+								background: rgba(255, 255, 255, 0.20);
+								}
+
+								.notch.open .timeline-input {
+								opacity: 1;
+								pointer-events: auto;
+								transition: opacity 220ms ease 140ms;
+								}
+
+								.notch.open .timeline-times {
+								height: 10px;
+								opacity: 1;
+								transition:
+								opacity 220ms ease 180ms,
+								height var(--morph-duration) var(--spring),
+								font-size 320ms var(--morph-easing);
+								}
+
+								/* STATE 3: LYRICS MODE */
+
+								.notch.open.lyrics-mode .timeline {
+								left: 16px;
+								bottom: 9px;
+								width: calc((100% - 32px) * 0.46 - 12px);
+								}
+
+								.notch.open.lyrics-mode .timeline-bar {
+								height: 3px;
+								}
+
+								.notch.open.lyrics-mode .timeline-input::-webkit-slider-thumb {
+								width: 7px;
+								height: 7px;
+								margin-top: 2.5px;
+								}
+
+								.notch.open.lyrics-mode .timeline-times {
+								font-size: 7px;
+								line-height: 10px;
+								}
+
+								.notch.no-source .timeline-input {
+								pointer-events: none;
+								opacity: 0;
+								}
+
+								.notch.open.no-source .timeline-bar,
+								.notch.open.no-source .timeline-times {
+								opacity: 0.45;
+								}
+
+								/* LYRICS PANEL */
+
+								.lyrics-panel {
+								position: absolute;
+								top: 0;
+								right: 0;
+								bottom: 0;
+								width: 54%;
+								padding: 46px 0 46px 12px;
+
+								overflow-x: hidden;
+								overflow-y: auto;
+								opacity: 0;
+								transform: translateX(40px);
+								pointer-events: none;
+
+								display: flex;
+								flex-direction: column;
+								justify-content: flex-start;
+								gap: 4px;
+
+								scrollbar-width: none;
+								-webkit-mask-image: linear-gradient(
+								to bottom,
+								transparent 0%,
+								black 8%,
+								black 92%,
+								transparent 100%
+								);
+								mask-image: linear-gradient(
+								to bottom,
+								transparent 0%,
+								black 8%,
+								black 92%,
+								transparent 100%
+								);
+								will-change: transform, opacity;
+
+								transition:
+								transform 260ms var(--morph-easing) 0ms,
+								opacity 180ms ease 0ms;
+								}
+
+								.lyrics-panel::-webkit-scrollbar {
+								display: none;
+								}
+
+								.lyric-line {
+								font-size: 10px;
+								font-weight: 700;
+								line-height: 1.35;
+								color: rgba(255, 255, 255, 0.45);
+								white-space: normal;
+								overflow-wrap: anywhere;
+								word-break: normal;
+								flex-shrink: 0;
+
+								transform-origin: left center;
+								transform: scale(0.95);
+								opacity: 0.55;
+								text-shadow: 0 0 0 rgba(192, 240, 110, 0);
+
+								transition:
+								transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+								color 220ms ease,
+								opacity 220ms ease,
+								text-shadow 420ms ease;
+								}
+
+								.lyric-line.near {
+								color: rgba(255, 255, 255, 0.75);
+								transform: scale(0.98);
+								opacity: 0.8;
+								}
+
+								.lyric-line.active {
+								color: var(--accent);
+								font-weight: 800;
+								transform: scale(1.08);
+								opacity: 1;
+								text-shadow:
+								0 0 10px rgba(var(--accent-rgb), 0.07),
+								0 0 20px rgba(var(--accent-rgb), 0.07);
+								}
+
+								.lyric-line.seekable {
+								cursor: pointer;
+								}
+
+								.lyric-line.seekable:not(.active):hover {
+								color: rgba(255, 255, 255, 0.92);
+								opacity: 0.95;
+								transition: color 120ms ease, opacity 120ms ease;
+								}
+
+								/* LYRICS LAYOUT */
+
+								.notch.lyrics-mode .media-left {
+								width: 46%;
+								padding-right: 12px;
+								}
+
+								.notch.lyrics-mode .media-top {
+								flex-direction: column;
+								align-items: stretch;
+								justify-content: flex-start;
+								gap: 8px;
+								}
+
+								.notch.lyrics-mode .media-identity {
+								width: 100%;
+								}
+
+								.notch.lyrics-mode .album-art {
+								width: 38px;
+								height: 38px;
+								margin-right: 8px;
+								border-radius: 8px;
+								}
+
+								.notch.lyrics-mode .album-placeholder {
+								font-size: 16px;
+								}
+
+								.notch.lyrics-mode .playing-badge {
+								width: 14px;
+								height: 14px;
+								bottom: -3px;
+								right: -3px;
+								}
+
+								.notch.lyrics-mode .equalizer {
+								transform: scale(0.75);
+								}
+
+								.notch.lyrics-mode .track-title {
+								font-size: 11px;
+								}
+
+								.notch.lyrics-mode .artist-row {
+								margin: 2px 0 0;
+								}
+
+								.notch.lyrics-mode .track-artist {
+								font-size: 9px;
+								}
+
+								.notch.lyrics-mode .source-selector {
+								max-height: 0;
+								padding: 0;
+								opacity: 0;
+								pointer-events: none;
+								}
+
+								.notch.lyrics-mode .controls-group {
+								width: 100%;
+								flex-direction: row;
+								align-items: center;
+								justify-content: space-between;
+								gap: 5px;
+								margin: 0;
+								}
+
+								.notch.lyrics-mode .playback-controls {
+								gap: 6px;
+								}
+
+								.notch.lyrics-mode .control-button svg {
+								width: 12px;
+								height: 12px;
+								}
+
+								.notch.lyrics-mode .play-button {
+								width: 25px;
+								height: 25px;
+								}
+
+								.notch.lyrics-mode .play-button svg {
+								width: 11px;
+								height: 11px;
+								}
+
+								.notch.lyrics-mode .volume-control {
+								gap: 3px;
+								transform: translate(-3px, 0);
+								}
+
+								.notch.lyrics-mode .volume-control svg {
+								width: 10px;
+								height: 10px;
+								}
+
+								.notch.lyrics-mode .volume-slider {
+								width: 46px;
+								}
+
+								.notch.lyrics-mode .lyrics-panel {
+								opacity: 1;
+								transform: translateX(0);
+								pointer-events: auto;
+								transition:
+								transform 320ms var(--morph-easing) 180ms,
+								opacity 240ms ease 180ms;
+								}
+
+								.notch.lyrics-closing .lyrics-panel {
+								opacity: 0;
+								transform: translateX(40px);
+								pointer-events: none;
+								transition:
+								opacity 180ms ease 0ms,
+								transform 220ms cubic-bezier(0.4, 0, 1, 1) 0ms;
+								}
+
+								@media (prefers-reduced-motion: reduce) {
+								.control-button.anim-prev,
+								.control-button.anim-next,
+								.play-button.anim-press {
+								animation: none;
+								}
+
+								.control-button,
+								.play-button,
+								.play-button svg,
+								.timeline,
+								.timeline-wrap,
+								.timeline-bar,
+								.timeline-input,
+								.timeline-times {
+								transition-duration: 0.01ms !important;
+								}
+								}
+							</style>
+						</head>
+
+	<body>
+
+		<div class="hover-zone" id="hoverZone">
+			<div class="notch" id="notch">
+
+				<div class="notch-content">
+
+					<header class="top-header">
+
+						<div class="network-info">
+							<span id="downloadSpeed">↓ 14M</span>
+							<span id="uploadSpeed">↑ 2M</span>
+						</div>
+
+						<nav class="navigation">
+
+							<button class="nav-button active" title="Media">
+								<svg viewBox="0 0 24 24">
+									<path d="M9 18V5l12-2v13"/>
+									<circle cx="6" cy="18" r="3"/>
+									<circle cx="18" cy="16" r="3"/>
+								</svg>
+							</button>
+
+							<button class="nav-button" title="Clipboard">
+								<svg viewBox="0 0 24 24">
+									<rect x="8" y="2" width="8" height="4" rx="1"/>
+									<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+								</svg>
+							</button>
+
+							<button class="nav-button" title="File Shelf">
+								<svg viewBox="0 0 24 24">
+									<rect x="3" y="4" width="18" height="5" rx="1"/>
+									<path d="M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/>
+									<path d="M10 13h4"/>
+								</svg>
+							</button>
+
+							<button class="nav-button" title="Notes">
+								<svg viewBox="0 0 24 24">
+									<path d="M12 20h9"/>
+									<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+								</svg>
+							</button>
+
+							<button class="nav-button" title="Timers">
+								<svg viewBox="0 0 24 24">
+									<circle cx="12" cy="13" r="8"/>
+									<path d="M12 9v4l2 2"/>
+									<path d="M9 2h6"/>
+								</svg>
+							</button>
+
+							<button class="nav-button" title="Weather">
+								<svg viewBox="0 0 24 24">
+									<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+								</svg>
+							</button>
+
+							<button class="nav-button" title="System Monitor">
+								<svg viewBox="0 0 24 24">
+									<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+								</svg>
+							</button>
+
+							<button class="nav-button" title="Notifications">
+								<svg viewBox="0 0 24 24">
+									<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/>
+									<path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>
+								</svg>
+							</button>
+
+							<button class="nav-button" title="Settings">
+								<svg viewBox="0 0 24 24">
+									<circle cx="12" cy="12" r="3"/>
+									<path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+								</svg>
+							</button>
+
+						</nav>
+
+						<div class="battery-info">
+							<button class="pin-button" id="pinButton" aria-label="Pin notch open" aria-pressed="false">
+								<svg viewBox="0 0 24 24">
+									<line x1="12" y1="17" x2="12" y2="22"/>
+									<path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/>
+								</svg>
+							</button>
+
+							<svg viewBox="0 0 24 24">
+								<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+							</svg>
+							<span id="batteryPercentage">84%</span>
+						</div>
+
+					</header>
+
+					<div class="media-stage">
+
+						<div class="media-left">
+
+							<div class="media-top">
+
+								<div class="media-identity" id="mediaIdentity">
+
+									<div class="album-art" id="albumArtBox">
+										<img id="albumArt" alt="Album artwork">
+											<div class="album-placeholder" id="albumPlaceholder">♪</div>
+
+											<div class="playing-badge">
+												<div class="equalizer" id="equalizer">
+													<span></span>
+													<span></span>
+													<span></span>
+												</div>
+											</div>
+										</div>
+
+									<div class="track-details" id="trackDetails">
+
+										<div class="track-title" id="trackTitle">No media playing</div>
+
+										<div class="artist-row" id="artistRow">
+											<div class="track-artist" id="trackArtist">Waiting for media source</div>
+
+											<button class="lyrics-button" id="lyricsButton">
+												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+													<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+													<path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+													<path d="M12 19v3"/>
+												</svg>
+												Lyrics
+											</button>
+											<button class="sync-button" id="syncButton" title="Sync lyrics">
+												<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+													<circle cx="12" cy="12" r="4"/>
+													<path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+												</svg>
+												Sync
+											</button>
+										</div>
+
+										<div class="source-selector" id="sourceSelector" role="tablist" aria-label="Media sources"></div>
+
+									</div>
+								</div>
+
+								<div class="controls-group" id="controlsGroup">
+
+									<div class="playback-controls">
+
+										<button class="control-button" id="previousButton">
+											<svg viewBox="0 0 24 24">
+												<path d="M11 19l-9-7 9-7v14zm11 0l-9-7 9-7v14z"/>
+											</svg>
+										</button>
+
+										<button class="play-button" id="playButton" >
+											<svg viewBox="0 0 24 24" id="playIcon">
+												<rect x="6" y="4" width="4" height="16" rx="1"/>
+												<rect x="14" y="4" width="4" height="16" rx="1"/>
+											</svg>
+										</button>
+
+										<button class="control-button" id="nextButton" >
+											<svg viewBox="0 0 24 24">
+												<path d="M13 19l9-7-9-7v14zM2 19l9-7-9-7v14z"/>
+											</svg>
+										</button>
+
+									</div>
+
+									<div class="volume-control">
+										<span class="volume-value" id="volumeValue">68%</span>
+
+										<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+											<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+											<path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+										</svg>
+
+										<input class="volume-slider" type="range" id="volumeSlider"
+											   min="0" max="100" value="68" aria-label="Volume">
+										</div>
+								</div>
+							</div>
+
+						</div>
+
+						<section class="lyrics-panel" id="lyricsPanel">
+							<div class="lyric-line">Waiting for lyrics...</div>
+						</section>
+
+					</div>
+				</div>
+
+				<!-- UNIFIED MORPHING PROGRESS BAR (shared across collapsed, expanded, and lyrics states) -->
+				<div class="timeline" id="unifiedTimeline">
+					<div class="timeline-wrap">
+						<div class="timeline-bar">
+							<div class="timeline-progress" id="timelineProgress"></div>
+						</div>
+						<input class="timeline-input" type="range" id="timelineSlider"
+							   min="0" max="100" value="0" step="0.1"
+							   aria-label="Playback position">
+						</div>
+					<div class="timeline-times">
+						<span id="currentTime">0:00</span>
+						<span id="duration">-0:00</span>
+					</div>
+				</div>
+
+			</div>
+		</div>
+
+		<script>
+			const notch = document.getElementById("notch");
+			const hoverZone = document.getElementById("hoverZone");
+
+			const mediaIdentity = document.getElementById("mediaIdentity");
+			const albumArtBox = document.getElementById("albumArtBox");
+			const albumArt = document.getElementById("albumArt");
+			const albumPlaceholder = document.getElementById("albumPlaceholder");
+			const trackTitle = document.getElementById("trackTitle");
+			const trackArtist = document.getElementById("trackArtist");
+			const sourceSelector = document.getElementById("sourceSelector");
+			const lyricsButton = document.getElementById("lyricsButton");
+			const lyricsPanel = document.getElementById("lyricsPanel");
+			const syncButton = document.getElementById("syncButton");
+			let isLyricsAutoScroll = true;
+
+			// Stop auto-following when the user manually scrolls the lyrics panel
+			["wheel", "touchmove", "pointerdown"].forEach(evt => {
+			lyricsPanel.addEventListener(evt, event => {
+			// Clicking a lyric line to seek should not break auto-scroll
+			if (evt === "pointerdown" && event.target.closest(".lyric-line.seekable")) {
+			return;
+			}
+			isLyricsAutoScroll = false;
+			}, { passive: true });
+			});
+
+			syncButton.addEventListener("click", event => {
+			event.stopPropagation();
+			isLyricsAutoScroll = true;
+			const activeNode = lyricsPanel.querySelector(".lyric-line.active");
+			if (activeNode) {
+			centerActiveLyricLine(activeNode, true);
+			}
+			});;
+			const controlsGroup = document.getElementById("controlsGroup");
+
+			const playButton = document.getElementById("playButton");
+			const playIcon = document.getElementById("playIcon");
+			const equalizer = document.getElementById("equalizer");
+
+			const volumeSlider = document.getElementById("volumeSlider");
+			const volumeValue = document.getElementById("volumeValue");
+			let volumeFadeTimer = null;
+
+			const timelineSlider = document.getElementById("timelineSlider");
+			const timelineProgress = document.getElementById("timelineProgress");
+
+			let isLyricsOpen = false;
+			const lyricsBySource = new Map(); // sourceId -> { lines: [], status: "empty" | "loading" | "ready" }
+			let currentLyrics = [];
+			let activeLyricIndex = -1;
+			let isPlaying = false;
+			let renderedPlayState = null;
+			let durationSeconds = 0;
+			let currentSeconds = 0;
+			let isSeeking = false;
+			let interactionActive = false;
+			let controlsAnimTimer = null;
+			let sourceSwitchTimer = null;
+			let lastAppliedSourceId = null;
+			let renderedSelectorKey = null;
+
+			let isExpanded = false;
+
+
+
+			const pinButton = document.getElementById("pinButton");
+			let isPinned = false;
+
+			pinButton.addEventListener("click", event => {
+			event.stopPropagation();
+			isPinned = !isPinned;
+			pinButton.classList.toggle("pinned", isPinned);
+			pinButton.setAttribute("aria-pressed", String(isPinned));
+
+			if (isPinned) {
+			clearTimeout(hoverCloseDelay);
+			setExpanded(true);
+			}
+
+			sendToWpf({ action: "setPinned", value: isPinned });
+			});
+			let hoverCloseDelay = null;
+
+			/* REUSABLE BUTTON MICRO-INTERACTION HELPERS */
+
+			function triggerButtonAnimation(button, animationClass) {
+			if (!button) return;
+
+			button.classList.remove(animationClass);
+			void button.offsetWidth;
+			button.classList.add(animationClass);
+
+			button.addEventListener("animationend", () => {
+			button.classList.remove(animationClass);
+			}, { once: true });
+			}
+
+			function updatePlayIconSmoothly(svgMarkup) {
+			playButton.classList.add("is-swapping");
+
+			requestAnimationFrame(() => {
+			playIcon.innerHTML = svgMarkup;
+			requestAnimationFrame(() => {
+			playButton.classList.remove("is-swapping");
+			});
+			});
+			}
+
+			/* DYNAMIC MEDIA SOURCES STATE */
+
+			const FALLBACK_SOURCE_PALETTES = [
+			{ accent: "#A78BFA", bgSelected: "rgba(167, 139, 250, 0.24)", borderSelected: "rgba(167, 139, 250, 0.65)" },
+			{ accent: "#F59E0B", bgSelected: "rgba(245, 158, 11, 0.22)", borderSelected: "rgba(245, 158, 11, 0.65)" },
+			{ accent: "#EC4899", bgSelected: "rgba(236, 72, 153, 0.22)", borderSelected: "rgba(236, 72, 153, 0.65)" },
+			{ accent: "#38BDF8", bgSelected: "rgba(56, 189, 248, 0.22)", borderSelected: "rgba(56, 189, 248, 0.65)" },
+			{ accent: "#FB7185", bgSelected: "rgba(251, 113, 133, 0.22)", borderSelected: "rgba(251, 113, 133, 0.65)" }
+			];
+
+			const mediaSources = new Map();
+			let activeSourceId = null;
+
+			function getSourceTheme(source) {
+			const key = String(source.id || source.name || "").toLowerCase();
+
+			if (key.includes("spotify")) {
+			return {
+			extraClass: "",
+			accent: "#1DB954",
+			bgSelected: "rgba(29, 185, 84, 0.22)",
+			borderSelected: "rgba(29, 185, 84, 0.68)"
+			};
+			}
+
+			if (key.includes("chrome")) {
+			return {
+			extraClass: "chrome-chip",
+			accent: "#4285F4",
+			bgSelected: "linear-gradient(135deg, rgba(66,133,244,0.22), rgba(234,67,53,0.16), rgba(251,188,5,0.16), rgba(52,168,83,0.20))",
+			borderSelected: "rgba(66, 133, 244, 0.65)"
+			};
+			}
+
+			if (key.includes("edge")) {
+			return {
+			extraClass: "edge-chip",
+			accent: "#00C4B4",
+			bgSelected: "linear-gradient(135deg, rgba(0,120,212,0.24), rgba(0,196,180,0.22))",
+			borderSelected: "rgba(0, 196, 180, 0.65)"
+			};
+			}
+
+			if (key.includes("youtube")) {
+			return {
+			extraClass: "",
+			accent: "#FF4444",
+			bgSelected: "rgba(255, 68, 68, 0.22)",
+			borderSelected: "rgba(255, 68, 68, 0.68)"
+			};
+			}
+
+			let hash = 0;
+			for (let i = 0; i < key.length; i++) {
+			hash = ((hash << 5) - hash) + key.charCodeAt(i);
+			hash |= 0;
+			}
+
+			const palette = FALLBACK_SOURCE_PALETTES[Math.abs(hash) % FALLBACK_SOURCE_PALETTES.length];
+			return {
+			extraClass: "",
+			accent: palette.accent,
+			bgSelected: palette.bgSelected,
+			borderSelected: palette.borderSelected
+			};
+			}
+
+			function renderSourceSelector() {
+			// Rebuild only when a chip changes. Replacing the button under the
+			// cursor on every progress update replays its hover animation.
+			const key = JSON.stringify([activeSourceId,
+			Array.from(mediaSources, ([id, source]) => [id, source.name])]);
+			if (key === renderedSelectorKey) return;
+			renderedSelectorKey = key;
+
+			sourceSelector.innerHTML = "";
+
+			if (mediaSources.size === 0) {
+			const empty = document.createElement("span");
+			empty.className = "source-empty-label";
+			empty.textContent = "No active sources";
+			sourceSelector.appendChild(empty);
+			return;
+			}
+
+			mediaSources.forEach((source, id) => {
+			const theme = getSourceTheme(source);
+			const btn = document.createElement("button");
+			btn.type = "button";
+			btn.className = "source-chip" +
+			(theme.extraClass ? " " + theme.extraClass : "") +
+			(id === activeSourceId ? " selected" : "");
+			btn.setAttribute("role", "tab");
+			btn.setAttribute("aria-selected", id === activeSourceId ? "true" : "false");
+			btn.dataset.sourceId = id;
+
+			btn.style.setProperty("--chip-accent", theme.accent);
+			btn.style.setProperty("--chip-bg-selected", theme.bgSelected);
+			btn.style.setProperty("--chip-border-selected", theme.borderSelected);
+
+			const dot = document.createElement("span");
+			dot.className = "source-dot";
+			btn.appendChild(dot);
+
+			const label = document.createElement("span");
+			label.textContent = source.name || id;
+			btn.appendChild(label);
+
+			btn.addEventListener("click", event => {
+			event.stopPropagation();
+			selectSource(id, true);
+			});
+
+			sourceSelector.appendChild(btn);
+			});
+			}
+			
+				function renderLyricsForActiveSource() {
+	if (!activeSourceId) {
+		currentLyrics = [];
+		activeLyricIndex = -1;
+		lyricsPanel.innerHTML = '<div class="lyric-line near">Lyrics not available</div>';
+			return;
+			}
+
+			const saved = lyricsBySource.get(activeSourceId);
+			if (!saved) {
+			currentLyrics = [];
+			activeLyricIndex = -1;
+			lyricsPanel.innerHTML = '<div class="lyric-line near">Lyrics not available</div>';
+			return;
+			}
+
+			setSyncedLyrics(saved.lines, saved.status, activeSourceId);
+			}
+
+			function renderActiveLyrics(lines) {
+			if (!Array.isArray(lines) || lines.length === 0) return;
+
+			lyricsPanel.innerHTML = "";
+			lines.forEach(item => {
+			const div = document.createElement("div");
+			div.className = "lyric-line" + (item.state ? " " + item.state : "");
+			div.textContent = typeof item === "string" ? item : item.text;
+			lyricsPanel.appendChild(div);
+			});
+			}
+
+			let renderedLyrics = null; // what the lyrics panel currently shows
+
+			function setSyncedLyrics(lines, status, sourceId) {
+			const targetId = sourceId || activeSourceId;
+			const safeLines = Array.isArray(lines) ? lines : [];
+			const safeStatus = status || (safeLines.length > 0 ? "ready" : "empty");
+
+			if (targetId) {
+			lyricsBySource.set(targetId, { lines: safeLines, status: safeStatus });
+			}
+
+			// Only update the screen if this belongs to the currently selected source
+			if (targetId && targetId !== activeSourceId) return;
+
+			// Don't rebuild unchanged lines: a new element under the cursor replays the hover fade
+			if (renderedLyrics &&
+			renderedLyrics.lines === lines &&
+			renderedLyrics.status === safeStatus &&
+			renderedLyrics.node.parentNode === lyricsPanel) return;
+
+			currentLyrics = safeLines;
+			activeLyricIndex = -1;
+			lyricsPanel.innerHTML = "";
+
+			if (safeStatus === "loading") {
+			const div = document.createElement("div");
+			div.className = "lyric-line near";
+			div.textContent = "Loading lyrics...";
+			lyricsPanel.appendChild(div);
+			renderedLyrics = { lines, status: safeStatus, node: div };
+			return;
+			}
+
+			if (currentLyrics.length === 0) {
+			const div = document.createElement("div");
+			div.className = "lyric-line near";
+			div.textContent = "Lyrics not available";
+			lyricsPanel.appendChild(div);
+			renderedLyrics = { lines, status: safeStatus, node: div };
+			return;
+			}
+
+			currentLyrics.forEach(item => {
+			const div = document.createElement("div");
+			div.className = "lyric-line";
+			div.textContent = item.text;
+
+			if (typeof item.time === "number" && item.time >= 0) {
+			div.classList.add("seekable");
+			div.addEventListener("click", event => {
+			event.stopPropagation();
+			if (!activeSourceId || durationSeconds <= 0) return;
+
+				const targetSeconds = Math.max(0, Math.min(durationSeconds, item.time));
+				const percent = (targetSeconds / durationSeconds) * 100;
+
+				currentSeconds = targetSeconds;
+				lastProgressTickAt = Date.now();
+
+				if (mediaSources.has(activeSourceId)) {
+				const active = mediaSources.get(activeSourceId);
+				active.positionSeconds = targetSeconds;
+				active.progress = percent;
+				}
+
+				updateTimeline(percent);
+				syncLyricsHighlight(targetSeconds);
+
+				sendToWpf({
+				action: "seek",
+				sourceId: activeSourceId,
+				position: targetSeconds,
+				progress: percent
+				});
+				});
+				}
+
+				lyricsPanel.appendChild(div);
+				});
+
+				renderedLyrics = { lines, status: safeStatus, node: lyricsPanel.firstChild };
+				isLyricsAutoScroll = true;
+				syncLyricsHighlight(currentSeconds);
+
+				requestAnimationFrame(() => {
+				const activeNode = lyricsPanel.querySelector(".lyric-line.active");
+				if (activeNode) {
+				centerActiveLyricLine(activeNode, false);
+				}
+				});
+				}
+
+				function centerActiveLyricLine(node, smooth = true) {
+				if (!node || lyricsPanel.clientHeight === 0) return;
+
+				const targetTop =
+				node.offsetTop - (lyricsPanel.clientHeight / 2) + (node.offsetHeight / 2);
+
+				lyricsPanel.scrollTo({
+				top: Math.max(0, targetTop),
+				behavior: smooth ? "smooth" : "auto"
+				});
+				}
+
+				function syncLyricsHighlight(positionSec) {
+				if (!currentLyrics.length || currentLyrics[0].time < 0) return;
+
+  let idx = -1;
+  for (let i = 0; i < currentLyrics.length; i++) {
+    if (positionSec >= currentLyrics[i].time) idx = i;
+    else break;
+  }
+
+  if (idx === activeLyricIndex) return;
+  activeLyricIndex = idx;
+
+  const nodes = lyricsPanel.querySelectorAll(".lyric-line");
+  nodes.forEach((node, i) => {
+    node.classList.remove("active", "near");
+    if (i === idx) node.classList.add("active");
+    else if (Math.abs(i - idx) === 1) node.classList.add("near");
+  });
+
+  if (isLyricsAutoScroll && idx >= 0 && nodes[idx]) {
+			centerActiveLyricLine(nodes[idx], true);
+			}
+			}
+
+			const DEFAULT_THEME = { r: 230, g: 224, b: 218 };
+			let hasAppliedInitialAccent = false;
+
+			function applyAccentColor(r, g, b, instant = false) {
+			if (instant) {
+			document.documentElement.classList.add("no-accent-transition");
+			}
+
+			// Brighten dark/muted colors so they pop against the dark notch
+			const max = Math.max(r, g, b) / 255;
+			const min = Math.min(r, g, b) / 255;
+			let l = (max + min) / 2;
+
+			if (l < 0.55) {
+    const boost = 0.62 / Math.max(l, 0.15);
+    r = Math.min(255, Math.round(r * boost));
+    g = Math.min(255, Math.round(g * boost));
+    b = Math.min(255, Math.round(b * boost));
+  }
+
+  const hex =
+    "#" +
+    [r, g, b].map(v => v.toString(16).padStart(2, "0")).join("");
+
+  // Pick dark or light icon text depending on perceived brightness
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  const onAccent = luminance > 0.58 ? "#14180E" : "#FFFFFF";
+
+  const root = document.documentElement.style;
+  root.setProperty("--accent", hex);
+  root.setProperty("--accent-rgb", `${r}, ${g}, ${b}`);
+  root.setProperty("--on-accent", onAccent);
+
+  if (instant) {
+    requestAnimationFrame(() => {
+      document.documentElement.classList.remove("no-accent-transition");
+    });
+  }
+}
+
+
+function resetAccentColor() {
+  hasAppliedInitialAccent = false;
+  applyAccentColor(DEFAULT_THEME.r, DEFAULT_THEME.g, DEFAULT_THEME.b, true);
+}
+
+function extractColorFromAlbumArt(src) {
+  if (!src) {
+    resetAccentColor();
+    return;
+  }
+
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    try {
+      const size = 24;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, size, size);
+
+      const data = ctx.getImageData(0, 0, size, size).data;
+
+      let bestR = DEFAULT_THEME.r;
+      let bestG = DEFAULT_THEME.g;
+      let bestB = DEFAULT_THEME.b;
+      let totalR = 0, totalG = 0, totalB = 0, count = 0;
+
+      // Score pixels to find the most vibrant, non-extreme color
+      let bestScore = 0;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const a = data[i + 3];
+        if (a < 128) continue;
+
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const sat = max === 0 ? 0 : (max - min) / max;
+        const bright = max / 255;
+
+        // Skip near-black and near-white pixels
+        if (bright < 0.18 || bright > 0.94) continue;
+
+        totalR += r;
+        totalG += g;
+        totalB += b;
+        count++;
+
+        // Prefer saturated, mid-to-bright colors
+        const score = sat * sat * (0.4 + bright);
+        if (score > bestScore) {
+          bestScore = score;
+          bestR = r;
+          bestG = g;
+          bestB = b;
+        }
+      }
+
+      const isFirst = !hasAppliedInitialAccent;
+      hasAppliedInitialAccent = true;
+
+      if (bestScore > 0.08) {
+        applyAccentColor(bestR, bestG, bestB, isFirst);
+      } else if (count > 0) {
+        applyAccentColor(
+          Math.round(totalR / count),
+          Math.round(totalG / count),
+          Math.round(totalB / count),
+          isFirst
+        );
+      } else {
+        resetAccentColor();
+      }
+    } catch (_) {
+      resetAccentColor();
+    }
+  };
+  img.onerror = resetAccentColor;
+  img.src = src;
+}
+			function renderEmptyState() {
+			notch.classList.add("no-source");
+			trackTitle.textContent = "No media playing";
+			trackArtist.textContent = "Waiting for media source";
+			albumArt.style.display = "none";
+			albumPlaceholder.style.display = "block";
+			albumPlaceholder.textContent = "♪";
+			albumArtBox.style.background = "radial-gradient(circle at 25% 25%, #3B3430, #231E1B 60%, #161311)";
+			durationSeconds = 0;
+			currentSeconds = 0;
+			isPlaying = false;
+			updatePlayState();
+			updateTimeline(0);
+			resetAccentColor();
+			albumArt.dataset.lastSrc = "";
+			}
+
+			function applyActiveSource(source, animate) {
+			if (!source) {
+			renderEmptyState();
+			return;
+			}
+
+			notch.classList.remove("no-source");
+
+			const commit = () => {
+			trackTitle.textContent = source.title || "Unknown track";
+			trackArtist.textContent = source.artist || source.name || "Unknown artist";
+
+			if (source.albumArt) {
+			  if (albumArt.dataset.lastSrc !== source.albumArt) {
+				albumArt.dataset.lastSrc = source.albumArt;
+				extractColorFromAlbumArt(source.albumArt);
+			  }
+			  albumArt.src = source.albumArt;
+				  albumArt.style.display = "block";
+				  albumPlaceholder.style.display = "none";
+				} else {
+				  albumArt.dataset.lastSrc = "";
+				  albumArt.style.display = "none";
+				  albumPlaceholder.style.display = "block";
+				  albumPlaceholder.textContent = source.glyph || "♪";
+				  resetAccentColor();
+				}
+
+			if (source.artBackground) {
+			albumArtBox.style.background = source.artBackground;
+			} else {
+			albumArtBox.style.background = "radial-gradient(circle at 25% 25%, #6B3CE9, #2A1E4D 55%, #121526)";
+			}
+
+			const previousDuration = durationSeconds;
+			const previousSeconds = currentSeconds;
+
+			durationSeconds = typeof source.durationSeconds === "number" && source.durationSeconds > 0
+			? source.durationSeconds
+			: 0;
+
+			if (typeof source.positionSeconds === "number" && durationSeconds > 0) {
+			currentSeconds = Math.max(0, Math.min(durationSeconds, source.positionSeconds));
+
+			// Updates arrive slightly late. Don't step back by a fraction of a second.
+			const step = currentSeconds - previousSeconds;
+			if (source.isPlaying && source.id === lastAppliedSourceId &&
+			Math.abs(durationSeconds - previousDuration) < 0.5 &&
+			step < 0 && step > -0.5) {
+			currentSeconds = previousSeconds;
+			}
+
+			// The local tick must count from this update, not from its previous run.
+			lastProgressTickAt = Date.now();
+			lastAppliedSourceId = source.id;
+			updateTimeline((currentSeconds / durationSeconds) * 100);
+			} else if (typeof source.progress === "number") {
+			updateTimeline(source.progress);
+			} else {
+			updateTimeline(0);
+			}
+
+
+			isPlaying = Boolean(source.isPlaying);
+			updatePlayState();
+
+			if (source.lyrics && source.id !== lastAppliedSourceId) {
+			renderActiveLyrics(source.lyrics);
+			}
+			};
+
+			clearTimeout(sourceSwitchTimer);
+
+			// Always sync Play/Pause button immediately to the selected source's state.
+			isPlaying = Boolean(source.isPlaying);
+			updatePlayState();
+
+			if (animate) {
+			mediaIdentity.classList.add("switching");
+			sourceSwitchTimer = setTimeout(() => {
+			commit();
+			mediaIdentity.classList.remove("switching");
+			}, 110);
+			} else {
+			mediaIdentity.classList.remove("switching");
+			commit();
+			}
+			}
+
+			function selectSource(id, notifyHost) {
+			if (!mediaSources.has(id)) return;
+			if (id === activeSourceId && notifyHost) return;
+
+			activeSourceId = id;
+			currentLyrics = [];
+			activeLyricIndex = -1;
+			lyricsPanel.innerHTML = '<div class="lyric-line">Waiting for lyrics...</div>';
+
+			renderSourceSelector();
+			applyActiveSource(mediaSources.get(id), Boolean(notifyHost));
+			renderLyricsForActiveSource();
+
+			if (notifyHost) {
+			sendToWpf({ action: "selectSource", sourceId: id });
+			}
+			}
+
+			function getPreferredSourceId() {
+			const active = activeSourceId ? mediaSources.get(activeSourceId) : null;
+
+			// Keep the current source if it is actively playing
+			if (active && active.isPlaying) {
+			return activeSourceId;
+			}
+
+			// Otherwise, switch to the first source that is currently playing
+			for (const [id, source] of mediaSources) {
+			if (source && source.isPlaying) {
+			return id;
+			}
+			}
+
+			// If nothing is playing, keep the current source if it still exists
+			if (active) {
+			return activeSourceId;
+			}
+
+			const first = mediaSources.keys().next();
+			return first.done ? null : first.value;
+			}
+
+			function setMediaSources(list) {
+			const incomingIds = new Set();
+
+			if (Array.isArray(list)) {
+			list.forEach(item => {
+			if (!item || !item.id) return;
+			incomingIds.add(item.id);
+			const existing = mediaSources.get(item.id) || {};
+			mediaSources.set(item.id, { ...existing, ...item });
+			});
+			}
+
+			Array.from(mediaSources.keys()).forEach(id => {
+			if (!incomingIds.has(id)) {
+			mediaSources.delete(id);
+			}
+			});
+
+			activeSourceId = getPreferredSourceId();
+
+			renderSourceSelector();
+			applyActiveSource(activeSourceId ? mediaSources.get(activeSourceId) : null, false);
+			renderLyricsForActiveSource();
+			}
+
+			function upsertMediaSource(item) {
+			if (!item || !item.id) return;
+
+			const existing = mediaSources.get(item.id) || {};
+			mediaSources.set(item.id, { ...existing, ...item });
+
+			const currentActive = activeSourceId ? mediaSources.get(activeSourceId) : null;
+			if (!currentActive || (!currentActive.isPlaying && item.isPlaying)) {
+			activeSourceId = item.id;
+			}
+
+			renderSourceSelector();
+
+			if (item.id === activeSourceId && !isSeeking) {
+				applyActiveSource(mediaSources.get(activeSourceId), false);
+				renderLyricsForActiveSource();
+				}
+				}
+
+				function removeMediaSource(id) {
+				if (!mediaSources.has(id)) return;
+
+				const wasActive = id === activeSourceId;
+				mediaSources.delete(id);
+
+				if (wasActive) {
+				const next = mediaSources.keys().next();
+				activeSourceId = next.done ? null : next.value;
+				applyActiveSource(activeSourceId ? mediaSources.get(activeSourceId) : null, true);
+				}
+
+				renderSourceSelector();
+				}
+
+				/* EXPANSION CONTROL */
+				function setExpanded(expanded) {
+				if (expanded) {
+				if (isExpanded && notch.classList.contains("open")) return;
+				isExpanded = true;
+				notch.classList.add("open");
+				hoverZone.classList.add("open");
+
+				if (isLyricsOpen && isLyricsAutoScroll) {
+				setTimeout(() => {
+				const activeNode = lyricsPanel.querySelector(".lyric-line.active");
+				if (activeNode) centerActiveLyricLine(activeNode, false);
+				}, 400);
+				}
+
+				} else {
+				if (!isExpanded || isPinned) return;
+				isExpanded = false;
+				notch.classList.remove("open");
+				hoverZone.classList.remove("open");
+				}
+				}
+
+				hoverZone.addEventListener("mouseenter", () => {
+				clearTimeout(hoverCloseDelay);
+				setExpanded(true);
+				});
+
+				hoverZone.addEventListener("mouseleave", () => {
+				if (interactionActive || isSeeking || isPinned) return;
+
+				clearTimeout(hoverCloseDelay);
+				hoverCloseDelay = setTimeout(() => {
+				if (!interactionActive && !isSeeking && !isPinned) {
+				setExpanded(false);
+				}
+				}, 200);
+				});
+
+				/* INTERACTION LOCK */
+
+				function startPointerInteraction() {
+				clearTimeout(hoverCloseDelay);
+				setExpanded(true);
+
+				if (interactionActive) return;
+
+				interactionActive = true;
+				sendToWpf({ action: "interactionStart" });
+				}
+
+				function endPointerInteraction() {
+				if (!interactionActive) return;
+
+				interactionActive = false;
+				sendToWpf({ action: "interactionEnd" });
+				}
+
+				notch.addEventListener("pointerdown", event => {
+				if (!notch.classList.contains("open")) return;
+
+				startPointerInteraction();
+
+				if (event.target === timelineSlider || event.target === volumeSlider) {
+				try {
+				event.target.setPointerCapture(event.pointerId);
+				} catch (_) {
+				// Global pointer listeners remain as fallback.
+				}
+				}
+				}, true);
+
+				window.addEventListener("pointerup", () => {
+				finishSeeking();
+				endPointerInteraction();
+				}, true);
+
+				window.addEventListener("pointercancel", () => {
+				finishSeeking();
+				endPointerInteraction();
+				}, true);
+
+				window.addEventListener("blur", () => {
+				finishSeeking();
+				endPointerInteraction();
+				});
+
+				/* LYRICS TOGGLE + MIRRORED BIDIRECTIONAL ANIMATION */
+
+				lyricsButton.addEventListener("click", () => {
+				if (!activeSourceId) return;
+
+				clearTimeout(controlsAnimTimer);
+
+				const openingLyrics = !isLyricsOpen;
+
+				controlsGroup.classList.remove(
+				"exit-right",
+				"exit-left",
+				"prep-left",
+				"prep-right",
+				"controls-hidden"
+				);
+
+				if (openingLyrics) {
+				controlsGroup.classList.add("exit-right");
+
+				controlsAnimTimer = setTimeout(() => {
+				controlsGroup.classList.remove("exit-right");
+				controlsGroup.classList.add("controls-hidden");
+
+				isLyricsOpen = true;
+				isLyricsAutoScroll = true;
+				notch.classList.add("lyrics-mode");
+
+				// Jump immediately once layout applies, then re-center after the panel slide completes
+				requestAnimationFrame(() => {
+				const activeNode = lyricsPanel.querySelector(".lyric-line.active");
+				if (activeNode) centerActiveLyricLine(activeNode, false);
+				});
+				setTimeout(() => {
+				const activeNode = lyricsPanel.querySelector(".lyric-line.active");
+				if (activeNode && isLyricsAutoScroll) centerActiveLyricLine(activeNode, false);
+				}, 520);
+
+				controlsAnimTimer = setTimeout(() => {
+				controlsGroup.classList.add("prep-left");
+
+				void controlsGroup.offsetWidth;
+
+				requestAnimationFrame(() => {
+				controlsGroup.classList.remove("controls-hidden");
+
+				requestAnimationFrame(() => {
+				controlsGroup.classList.remove("prep-left");
+				});
+				});
+				}, 350);
+				}, 230);
+				} else {
+				notch.classList.add("lyrics-closing");
+				controlsGroup.classList.add("exit-left");
+
+				controlsAnimTimer = setTimeout(() => {
+				controlsGroup.classList.remove("exit-left");
+				controlsGroup.classList.add("controls-hidden");
+
+				notch.classList.remove("lyrics-closing");
+				notch.classList.remove("lyrics-mode");
+				isLyricsOpen = false;
+
+				controlsAnimTimer = setTimeout(() => {
+				controlsGroup.classList.add("prep-right");
+
+				void controlsGroup.offsetWidth;
+
+				requestAnimationFrame(() => {
+				controlsGroup.classList.remove("controls-hidden");
+
+				requestAnimationFrame(() => {
+				controlsGroup.classList.remove("prep-right");
+				});
+				});
+				}, 350);
+				}, 230);
+				}
+				});
+
+				/* PLAY / PAUSE */
+
+				/* MEDIA CONTROL BUTTON ACTIONS */
+
+				playButton.addEventListener("click", () => {
+				if (!activeSourceId) return;
+
+				triggerButtonAnimation(playButton, "anim-press");
+
+				sendToWpf({
+				action: "playPause",
+				sourceId: activeSourceId
+				});
+				});
+
+				document.getElementById("previousButton")
+				.addEventListener("click", () => {
+				if (!activeSourceId) return;
+
+				const button = document.getElementById("previousButton");
+				triggerButtonAnimation(button, "anim-prev");
+
+				sendToWpf({
+				action: "previous",
+				sourceId: activeSourceId
+				});
+				});
+
+				document.getElementById("nextButton")
+				.addEventListener("click", () => {
+				if (!activeSourceId) return;
+
+				const button = document.getElementById("nextButton");
+				triggerButtonAnimation(button, "anim-next");
+
+				sendToWpf({
+				action: "next",
+				sourceId: activeSourceId
+				});
+				});
+
+				function updatePlayState() {
+				// Don't animate again if the playback state hasn't changed.
+				if (renderedPlayState === isPlaying) return;
+
+				renderedPlayState = isPlaying;
+
+				if (isPlaying) {
+				updatePlayIconSmoothly(
+				'<rect x="6" y="4" width="4" height="16" rx="1"/>' +
+			'<rect x="14" y="4" width="4" height="16" rx="1"/>'
+			);
+
+			equalizer.classList.remove("paused");
+			} else {
+			updatePlayIconSmoothly(
+			'<path d="M8 5v14l11-7z"/>'
+			);
+
+			equalizer.classList.add("paused");
+			}
+			}
+
+			document.querySelectorAll("[title]").forEach(el => {
+			el.setAttribute("aria-label", el.getAttribute("title"));
+			el.removeAttribute("title");
+			});
+
+			/* VOLUME */
+
+			function updateVolumeSlider() {
+			const value = Math.round(Number(volumeSlider.value));
+			volumeSlider.style.setProperty("--volume-progress", value + "%");
+			if (volumeValue) {
+			volumeValue.textContent = value + "%";
+			}
+			}
+
+			function showVolumeValue() {
+			if (!volumeValue) return;
+
+			volumeValue.classList.add("visible");
+			clearTimeout(volumeFadeTimer);
+
+			volumeFadeTimer = setTimeout(() => {
+			volumeValue.classList.remove("visible");
+			}, 1500);
+			}
+
+			volumeSlider.addEventListener("input", event => {
+			const value = Math.round(Number(event.target.value));
+			updateVolumeSlider();
+			showVolumeValue();
+
+
+
+			sendToWpf({ action: "volume", value: value, sourceId: activeSourceId });
+			});
+
+			/* UNIFIED TIMELINE (SINGLE SOURCE OF TRUTH) */
+
+			function formatTime(seconds) {
+			seconds = Math.max(0, Math.floor(seconds));
+			const minutes = Math.floor(seconds / 60);
+			const remainingSeconds = seconds % 60;
+			return minutes + ":" + String(remainingSeconds).padStart(2, "0");
+			}
+
+			function updateTimeline(percent) {
+			percent = Math.max(0, Math.min(100, percent));
+
+			timelineSlider.value = percent;
+			{
+			timelineProgress.style.width = percent + "%";
+			}
+			notch.style.setProperty("--playback-progress", percent + "%");
+
+			document.getElementById("currentTime").textContent =
+			formatTime(durationSeconds * percent / 100);
+
+			document.getElementById("duration").textContent =
+			"-" + formatTime(durationSeconds * (1 - percent / 100));
+			syncLyricsHighlight(durationSeconds * percent / 100);
+			}
+
+			timelineSlider.addEventListener("pointerdown", () => {
+			if (!activeSourceId) return;
+			isSeeking = true;
+			startPointerInteraction();
+			});
+
+			timelineSlider.addEventListener("input", event => {
+			if (!activeSourceId) return;
+			if (durationSeconds <= 0) {
+			updateTimeline(0);
+			return;
+			}
+			updateTimeline(Number(event.target.value));
+			});
+
+			function finishSeeking() {
+			if (!isSeeking) return;
+
+			isSeeking = false;
+
+			// No timeline reported: don't send a seek (it would restart the video).
+			if (durationSeconds <= 0) {
+			updateTimeline(0);
+			return;
+			}
+
+			const percent = Number(timelineSlider.value);
+			const positionSeconds = durationSeconds * percent / 100;
+
+			// Stops the 250ms tick from snapping the slider back to the old position.
+			currentSeconds = positionSeconds;
+
+			if (activeSourceId && mediaSources.has(activeSourceId)) {
+			const active = mediaSources.get(activeSourceId);
+			active.positionSeconds = positionSeconds;
+			active.progress = percent;
+			}
+
+			sendToWpf({
+			action: "seek",
+			sourceId: activeSourceId,
+			position: positionSeconds,
+			progress: percent
+			});
+			}
+
+			timelineSlider.addEventListener("change", finishSeeking);
+			timelineSlider.addEventListener("pointerup", finishSeeking);
+			timelineSlider.addEventListener("pointercancel", finishSeeking);
+
+			timelineSlider.addEventListener("keyup", event => {
+			if (!activeSourceId || durationSeconds <= 0) return;
+			if (event.key.startsWith("Arrow")) {
+			updateTimeline(Number(timelineSlider.value));
+			currentSeconds = durationSeconds * Number(timelineSlider.value) / 100;
+
+			sendToWpf({
+			action: "seek",
+			sourceId: activeSourceId,
+			position: durationSeconds * Number(timelineSlider.value) / 100,
+			progress: Number(timelineSlider.value)
+			});
+			}
+			});
+
+			/* WEBVIEW2 BRIDGE */
+
+			function sendToWpf(data) {
+			if (window.chrome && window.chrome.webview) {
+			window.chrome.webview.postMessage(data);
+			}
+			}
+
+			/* SYSTEM INFORMATION */
+
+			function compactSpeed(value) {
+			if (typeof value === "number") {
+			const absolute = Math.abs(value);
+
+			if (absolute >= 1000000000) {
+			return (value / 1000000000).toFixed(1).replace(/\.0$/, "") + "G";
+			}
+
+			if (absolute >= 1000000) {
+			return (value / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
+			}
+
+			if (absolute >= 1000) {
+			return (value / 1000).toFixed(1).replace(/\.0$/, "") + "K";
+			}
+
+			return Math.round(value) + "B";
+			}
+
+			return String(value)
+			.replace(/\s*(GB|MB|KB|B)\/s/gi, (_, unit) => {
+			return unit.charAt(0).toUpperCase();
+			})
+			.replace(/\.0([KMG])$/i, "$1");
+			}
+
+			function updateSystem(data) {
+			if (data.download !== undefined) {
+			document.getElementById("downloadSpeed").textContent =
+			"↓ " + compactSpeed(data.download);
+			}
+
+			if (data.upload !== undefined) {
+			document.getElementById("uploadSpeed").textContent =
+			"↑ " + compactSpeed(data.upload);
+			}
+
+			if (data.battery !== undefined) {
+			document.getElementById("batteryPercentage").textContent =
+			data.battery + "%";
+			}
+			}
+
+			/* RECEIVE WPF MESSAGES */
+
+			if (window.chrome && window.chrome.webview) {
+			window.chrome.webview.addEventListener("message", event => {
+			const data = event.data;
+			if (!data || typeof data !== "object") return;
+			if (data.action === "setVolume" && typeof data.value === "number") {
+			const nextVolume = Math.max(0, Math.min(100, Math.round(data.value)));
+			const currentVolume = Math.round(Number(volumeSlider.value));
+
+			if (data.silent) {
+			volumeSlider.value = nextVolume;
+			updateVolumeSlider();
+			return;
+			}
+
+			if (nextVolume !== currentVolume) {
+			volumeSlider.value = nextVolume;
+			updateVolumeSlider();
+			showVolumeValue();
+			}
+			}
+
+
+
+			if (data.action === "expand") setExpanded(true);
+			if (data.action === "collapse") setExpanded(false);
+
+			if (Array.isArray(data.sources) || data.action === "setSources") {
+			setMediaSources(data.sources || []);
+			}
+
+			if (data.action === "upsertSource" && data.source) {
+			upsertMediaSource(data.source);
+			}
+
+			if (data.action === "removeSource" && data.sourceId) {
+			removeMediaSource(data.sourceId);
+			}
+
+			if (data.action === "selectSource" && data.sourceId) {
+			selectSource(data.sourceId, false);
+			}
+
+			if (data.action === "setLyrics") {
+			setSyncedLyrics(data.lines, data.status, data.sourceId);
+			}
+
+			if (data.title !== undefined || data.artist !== undefined || data.progress !== undefined || data.positionSeconds !== undefined || typeof data.isPlaying === "boolean") {
+			const targetId = data.sourceId || activeSourceId || (data.source ? data.source.toLowerCase().replace(/\s+/g, "-") : "default");
+			upsertMediaSource({
+			id: targetId,
+			name: data.source || (mediaSources.get(targetId)?.name) || "Media",
+			title: data.title,
+			artist: data.artist,
+			albumArt: data.albumArt,
+			durationSeconds: data.durationSeconds,
+			positionSeconds: data.positionSeconds,
+			progress: data.progress,
+			isPlaying: data.isPlaying
+			});
+			}
+
+			updateSystem(data);
+			});
+			}
+
+			/* SMOOTH LOCAL PROGRESS TICK */
+			let lastProgressTickAt = Date.now();
+			setInterval(() => {
+			const now = Date.now();
+			const deltaSec = (now - lastProgressTickAt) / 1000;
+			lastProgressTickAt = now;
+
+			if (!isPlaying || isSeeking || durationSeconds <= 0 || !activeSourceId) {
+			return;
+			}
+
+			currentSeconds = Math.min(durationSeconds, currentSeconds + Math.max(0, Math.min(deltaSec, 1)));
+			updateTimeline((currentSeconds / durationSeconds) * 100);
+			syncLyricsHighlight(currentSeconds);
+			}, 250);
+
+			/* REAL WINDOWS MEDIA SOURCES */
+
+			setMediaSources([]);
+			updateVolumeSlider();
+		</script>
+	</body>
+</html>
