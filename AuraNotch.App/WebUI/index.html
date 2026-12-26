@@ -553,6 +553,8 @@
 								display: inline-flex;
 								}
 
+								
+
 								/* DYNAMIC MEDIA SOURCE SELECTOR */
 
 								.source-selector {
@@ -847,12 +849,35 @@
 								transform: translate(0, calc(-50% + 4px));
 								}
 
-								.volume-control svg {
+								.volume-button {
+								display: grid;
+								place-items: center;
+								padding: 0;
+								color: var(--muted);
+								transform: translateY(4px);
+								transition: color 160ms ease, transform 160ms var(--spring);
+								}
+
+								.volume-button:hover {
+								color: #FFFFFF;
+								transform: translateY(4px) scale(1.1);
+								}
+
+								.volume-button:active {
+								transform: translateY(4px) scale(0.92);
+								}
+
+								.volume-button.muted {
+								color: var(--accent);
+								}
+
+								.volume-button svg {
 								width: 12px;
 								height: 12px;
-								stroke: var(--muted);
+								stroke: currentColor;
+								fill: none;
 								flex-shrink: 0;
-								transform: translateY(4px);
+								transform: none;
 								}
 
 								.volume-slider {
@@ -1248,7 +1273,7 @@
 								transform: translate(-3px, 0);
 								}
 
-								.notch.lyrics-mode .volume-control svg {
+								.notch.lyrics-mode .volume-button svg {
 								width: 10px;
 								height: 10px;
 								}
@@ -1437,6 +1462,7 @@
 												</svg>
 												Sync
 											</button>
+											
 										</div>
 
 										<div class="source-selector" id="sourceSelector" role="tablist" aria-label="Media sources"></div>
@@ -1472,10 +1498,12 @@
 									<div class="volume-control">
 										<span class="volume-value" id="volumeValue">68%</span>
 
-										<svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-											<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-											<path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-										</svg>
+										<button class="volume-button" id="volumeButton" type="button" aria-label="Mute">
+											<svg id="volumeIcon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+												<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+												<path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+											</svg>
+										</button>
 
 										<input class="volume-slider" type="range" id="volumeSlider"
 											   min="0" max="100" value="68" aria-label="Volume">
@@ -1526,6 +1554,7 @@
 			const lyricsPanel = document.getElementById("lyricsPanel");
 			const syncButton = document.getElementById("syncButton");
 			let isLyricsAutoScroll = true;
+			
 
 			// Stop auto-following when the user manually scrolls the lyrics panel
 			["wheel", "touchmove", "pointerdown"].forEach(evt => {
@@ -1546,6 +1575,8 @@
 			centerActiveLyricLine(activeNode, true);
 			}
 			});;
+
+			
 			const controlsGroup = document.getElementById("controlsGroup");
 
 			const playButton = document.getElementById("playButton");
@@ -2133,10 +2164,10 @@ function extractColorFromAlbumArt(src) {
 			if (!mediaSources.has(id)) return;
 			if (id === activeSourceId && notifyHost) return;
 
-			activeSourceId = id;
-			currentLyrics = [];
-			activeLyricIndex = -1;
-			lyricsPanel.innerHTML = '<div class="lyric-line">Waiting for lyrics...</div>';
+				activeSourceId = id;
+				currentLyrics = [];
+				activeLyricIndex = -1;
+				lyricsPanel.innerHTML = '<div class="lyric-line">Waiting for lyrics...</div>';
 
 			renderSourceSelector();
 			applyActiveSource(mediaSources.get(id), Boolean(notifyHost));
@@ -2158,59 +2189,65 @@ function extractColorFromAlbumArt(src) {
 			// Otherwise, switch to the first source that is currently playing
 			for (const [id, source] of mediaSources) {
 			if (source && source.isPlaying) {
-			return id;
-			}
-			}
+				return id;
+				}
+				}
 
-			// If nothing is playing, keep the current source if it still exists
-			if (active) {
-			return activeSourceId;
-			}
+				// If nothing is playing, keep the current source if it still exists
+				if (active) {
+				return activeSourceId;
+				}
 
-			const first = mediaSources.keys().next();
-			return first.done ? null : first.value;
-			}
+				const first = mediaSources.keys().next();
+				return first.done ? null : first.value;
+				}
 
-			function setMediaSources(list) {
-			const incomingIds = new Set();
+				function setMediaSources(list) {
+				const incomingIds = new Set();
 
-			if (Array.isArray(list)) {
-			list.forEach(item => {
-			if (!item || !item.id) return;
-			incomingIds.add(item.id);
-			const existing = mediaSources.get(item.id) || {};
-			mediaSources.set(item.id, { ...existing, ...item });
-			});
-			}
+				if (Array.isArray(list)) {
+				list.forEach(item => {
+				if (!item || !item.id) return;
+				incomingIds.add(item.id);
+				const existing = mediaSources.get(item.id) || {};
+				mediaSources.set(item.id, { ...existing, ...item });
+				});
+				}
 
-			Array.from(mediaSources.keys()).forEach(id => {
-			if (!incomingIds.has(id)) {
-			mediaSources.delete(id);
-			}
-			});
+				Array.from(mediaSources.keys()).forEach(id => {
+				if (!incomingIds.has(id)) {
+				mediaSources.delete(id);
+				}
+				});
 
-			activeSourceId = getPreferredSourceId();
+				activeSourceId = getPreferredSourceId();
 
-			renderSourceSelector();
-			applyActiveSource(activeSourceId ? mediaSources.get(activeSourceId) : null, false);
-			renderLyricsForActiveSource();
-			}
+				renderSourceSelector();
+				applyActiveSource(activeSourceId ? mediaSources.get(activeSourceId) : null, false);
+				renderLyricsForActiveSource();
+				}
 
-			function upsertMediaSource(item) {
-			if (!item || !item.id) return;
+				function upsertMediaSource(item) {
+				if (!item || !item.id) return;
 
-			const existing = mediaSources.get(item.id) || {};
-			mediaSources.set(item.id, { ...existing, ...item });
+				const existing = mediaSources.get(item.id) || {};
+				mediaSources.set(item.id, { ...existing, ...item });
 
-			const currentActive = activeSourceId ? mediaSources.get(activeSourceId) : null;
-			if (!currentActive || (!currentActive.isPlaying && item.isPlaying)) {
-			activeSourceId = item.id;
-			}
+				const currentActive = activeSourceId ? mediaSources.get(activeSourceId) : null;
+				let switched = false;
 
-			renderSourceSelector();
+				if (!currentActive) {
+				activeSourceId = item.id;
+				switched = true;
+				lastAppliedSourceId = null;
+				currentLyrics = [];
+				activeLyricIndex = -1;
+				}
 
-			if (item.id === activeSourceId && !isSeeking) {
-				applyActiveSource(mediaSources.get(activeSourceId), false);
+				renderSourceSelector();
+
+				if (item.id === activeSourceId && !isSeeking) {
+				applyActiveSource(mediaSources.get(activeSourceId), switched);
 				renderLyricsForActiveSource();
 				}
 				}
@@ -2455,83 +2492,120 @@ function extractColorFromAlbumArt(src) {
 			} else {
 			updatePlayIconSmoothly(
 			'<path d="M8 5v14l11-7z"/>'
-			);
+				);
 
-			equalizer.classList.add("paused");
-			}
-			}
+				equalizer.classList.add("paused");
+				}
+				}
 
-			document.querySelectorAll("[title]").forEach(el => {
-			el.setAttribute("aria-label", el.getAttribute("title"));
-			el.removeAttribute("title");
-			});
+				document.querySelectorAll("[title]").forEach(el => {
+				el.setAttribute("aria-label", el.getAttribute("title"));
+				el.removeAttribute("title");
+				});
 
-			/* VOLUME */
+				/* VOLUME */
 
-			function updateVolumeSlider() {
-			const value = Math.round(Number(volumeSlider.value));
-			volumeSlider.style.setProperty("--volume-progress", value + "%");
-			if (volumeValue) {
-			volumeValue.textContent = value + "%";
-			}
-			}
+				const volumeButton = document.getElementById("volumeButton");
+				const volumeIcon = document.getElementById("volumeIcon");
+				let lastNonZeroVolume = Math.round(Number(volumeSlider.value)) || 68;
 
-			function showVolumeValue() {
-			if (!volumeValue) return;
+				function updateVolumeIcon(value) {
+				if (!volumeIcon || !volumeButton) return;
 
-			volumeValue.classList.add("visible");
-			clearTimeout(volumeFadeTimer);
+				const isMuted = value <= 0;
+				volumeButton.classList.toggle("muted", isMuted);
+				volumeButton.setAttribute("aria-label", isMuted ? "Unmute" : "Mute");
 
-			volumeFadeTimer = setTimeout(() => {
-			volumeValue.classList.remove("visible");
-			}, 1500);
-			}
+				if (isMuted) {
+				volumeIcon.innerHTML =
+				'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>' +
+				'<line x1="23" y1="9" x2="17" y2="15"/>' +
+				'<line x1="17" y1="9" x2="23" y2="15"/>';
+				} else {
+				volumeIcon.innerHTML =
+				'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>' +
+				'<path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>';
+				}
+				}
 
-			volumeSlider.addEventListener("input", event => {
-			const value = Math.round(Number(event.target.value));
-			updateVolumeSlider();
-			showVolumeValue();
+				function updateVolumeSlider() {
+				const value = Math.round(Number(volumeSlider.value));
+				volumeSlider.style.setProperty("--volume-progress", value + "%");
+				if (value > 0) {
+				lastNonZeroVolume = value;
+				}
+				if (volumeValue) {
+				volumeValue.textContent = value === 0 ? "Muted" : value + "%";
+				}
+				updateVolumeIcon(value);
+				}
 
+				function showVolumeValue() {
+				if (!volumeValue) return;
 
+				volumeValue.classList.add("visible");
+				clearTimeout(volumeFadeTimer);
 
-			sendToWpf({ action: "volume", value: value, sourceId: activeSourceId });
-			});
+				volumeFadeTimer = setTimeout(() => {
+				volumeValue.classList.remove("visible");
+				}, 1500);
+				}
 
-			/* UNIFIED TIMELINE (SINGLE SOURCE OF TRUTH) */
+				volumeButton.addEventListener("click", event => {
+				event.stopPropagation();
+				const current = Math.round(Number(volumeSlider.value));
+				const nextValue = current > 0 ? 0 : (lastNonZeroVolume > 0 ? lastNonZeroVolume : 50);
 
-			function formatTime(seconds) {
-			seconds = Math.max(0, Math.floor(seconds));
-			const minutes = Math.floor(seconds / 60);
-			const remainingSeconds = seconds % 60;
-			return minutes + ":" + String(remainingSeconds).padStart(2, "0");
-			}
+				volumeSlider.value = nextValue;
+				updateVolumeSlider();
+				showVolumeValue();
 
-			function updateTimeline(percent) {
-			percent = Math.max(0, Math.min(100, percent));
+				sendToWpf({ action: "volume", value: nextValue, sourceId: activeSourceId });
+				});
 
-			timelineSlider.value = percent;
-			{
-			timelineProgress.style.width = percent + "%";
-			}
-			notch.style.setProperty("--playback-progress", percent + "%");
+				volumeSlider.addEventListener("input", event => {
+				const value = Math.round(Number(event.target.value));
+				updateVolumeSlider();
+				showVolumeValue();
 
-			document.getElementById("currentTime").textContent =
-			formatTime(durationSeconds * percent / 100);
+				sendToWpf({ action: "volume", value: value, sourceId: activeSourceId });
+				});
 
-			document.getElementById("duration").textContent =
-			"-" + formatTime(durationSeconds * (1 - percent / 100));
-			syncLyricsHighlight(durationSeconds * percent / 100);
-			}
+				/* UNIFIED TIMELINE (SINGLE SOURCE OF TRUTH) */
 
-			timelineSlider.addEventListener("pointerdown", () => {
-			if (!activeSourceId) return;
-			isSeeking = true;
-			startPointerInteraction();
-			});
+				function formatTime(seconds) {
+				seconds = Math.max(0, Math.floor(seconds));
+				const minutes = Math.floor(seconds / 60);
+				const remainingSeconds = seconds % 60;
+				return minutes + ":" + String(remainingSeconds).padStart(2, "0");
+				}
 
-			timelineSlider.addEventListener("input", event => {
-			if (!activeSourceId) return;
-			if (durationSeconds <= 0) {
+				function updateTimeline(percent) {
+				percent = Math.max(0, Math.min(100, percent));
+
+				timelineSlider.value = percent;
+				{
+				timelineProgress.style.width = percent + "%";
+				}
+				notch.style.setProperty("--playback-progress", percent + "%");
+
+				document.getElementById("currentTime").textContent =
+				formatTime(durationSeconds * percent / 100);
+
+				document.getElementById("duration").textContent =
+				"-" + formatTime(durationSeconds * (1 - percent / 100));
+				syncLyricsHighlight(durationSeconds * percent / 100);
+				}
+
+				timelineSlider.addEventListener("pointerdown", () => {
+				if (!activeSourceId) return;
+				isSeeking = true;
+				startPointerInteraction();
+				});
+
+				timelineSlider.addEventListener("input", event => {
+				if (!activeSourceId) return;
+				if (durationSeconds <= 0) {
 			updateTimeline(0);
 			return;
 			}

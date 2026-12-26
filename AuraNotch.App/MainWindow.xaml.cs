@@ -53,6 +53,8 @@ namespace AuraNotch.App
         private bool isRefreshingMedia = false;
 
         private string? selectedSourceId;
+        private bool manualSelectionLocked;
+        private string? lastPlayingSourceId;
         private int? lastWindowsVolume;
 
         private static readonly HttpClient lyricsHttp = new HttpClient
@@ -77,6 +79,7 @@ namespace AuraNotch.App
         private CancellationTokenSource? extensionCts;
         private DateTimeOffset lastExtensionUpdate = DateTimeOffset.MinValue;
         private bool isExtensionSourceShown;
+        private bool isExtensionPlaying;
         private bool IsChromeExtensionActive =>
             (DateTimeOffset.UtcNow - lastExtensionUpdate).TotalSeconds < 3.0;
 
@@ -697,17 +700,66 @@ namespace AuraNotch.App
                         }
 
                         lastExtensionUpdate = DateTimeOffset.UtcNow;
+                        System.Diagnostics.Debug.WriteLine($"[EXT] title='{title}' | artist='{artist}' | playing={isPlaying} | selected='{selectedSourceId}'");
 
                         Dispatcher.Invoke(() =>
                         {
+                            bool isSelectedCurrentlyPlaying = false;
+                            if (selectedSourceId == ChromeExtensionSourceId)
+                            {
+                                isSelectedCurrentlyPlaying = isExtensionPlaying;
+                            }
+                            else if (selectedSourceId != null && mediaManager != null)
+                            {
+                                try
+                                {
+                                    isSelectedCurrentlyPlaying = mediaManager.GetSessions().Any(s =>
+                                        string.Equals(s.SourceAppUserModelId, selectedSourceId, StringComparison.OrdinalIgnoreCase) &&
+                                        s.GetPlaybackInfo().PlaybackStatus ==
+                                            GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing);
+                                }
+                                catch
+                                {
+                                    isSelectedCurrentlyPlaying = mediaCache.TryGetValue(selectedSourceId, out var activeCache) &&
+                                        activeCache.IsPlaying == true;
+                                }
+                            }
+
+                            bool chromeJustStartedPlaying = isPlaying && !isExtensionPlaying;
+                            if (chromeJustStartedPlaying)
+                            {
+                                manualSelectionLocked = false;
+                            }
+
                             bool switchSelection =
                                 selectedSourceId != ChromeExtensionSourceId &&
                                 (selectedSourceId == null ||
-                                 selectedSourceId.Contains("chrome", StringComparison.OrdinalIgnoreCase));
+                                 selectedSourceId.Contains("chrome", StringComparison.OrdinalIgnoreCase) ||
+                                 (!manualSelectionLocked && isPlaying && !isSelectedCurrentlyPlaying));
 
                             if (switchSelection)
                             {
                                 selectedSourceId = ChromeExtensionSourceId;
+                            }
+
+                            // Borrow Chrome's cached SMTC album art and clean artist name
+                            // so the UI doesn't flash to the purple note or "youtube.com".
+                            var smtcChrome = mediaCache
+     .FirstOrDefault(kv => kv.Key.Contains("chrome", StringComparison.OrdinalIgnoreCase))
+     .Value;
+
+                            bool sameAsCachedSmtc =
+                                smtcChrome != null &&
+                                !string.IsNullOrWhiteSpace(smtcChrome.Title) &&
+                                IsTrackMatch(CleanTrackTitle(title), CleanTrackTitle(smtcChrome.Title));
+
+                            string displayArt = sameAsCachedSmtc ? smtcChrome!.AlbumArt : "";
+                            string displayArtist = CleanArtistName(artist);
+                            if (string.IsNullOrWhiteSpace(displayArtist))
+                            {
+                                displayArtist = sameAsCachedSmtc && !string.IsNullOrWhiteSpace(CleanArtistName(smtcChrome!.Artist))
+                                    ? smtcChrome.Artist
+                                    : artist;
                             }
 
                             SendToWebView(new
@@ -718,7 +770,8 @@ namespace AuraNotch.App
                                     id = ChromeExtensionSourceId,
                                     name = "Chrome",
                                     title = title,
-                                    artist = artist,
+                                    artist = displayArtist,
+                                    albumArt = displayArt,
                                     durationSeconds = duration,
                                     positionSeconds = currentTime,
                                     progress = progress,
@@ -748,6 +801,7 @@ namespace AuraNotch.App
                                 }
                             }
 
+                            isExtensionPlaying = isPlaying;
                             isExtensionSourceShown = true;
 
                             // Tell the UI too, otherwise it keeps showing the SMTC Chrome source.
@@ -824,14 +878,31 @@ namespace AuraNotch.App
                 var sessions = mediaManager.GetSessions();
                 bool extensionActive = IsChromeExtensionActive;
 
+                // When the extension is active, keep Chrome's SMTC session updated in cache only
+                // so the new song's album art and artist name stay fresh.
+                if (extensionActive)
+                {
+                    var hiddenChrome = sessions.FirstOrDefault(s =>
+                        !string.IsNullOrWhiteSpace(s.SourceAppUserModelId) &&
+                        s.SourceAppUserModelId.Contains("chrome", StringComparison.OrdinalIgnoreCase));
+
+                    if (hiddenChrome != null)
+                    {
+                        await UpdateSessionMetadataAsync(
+                            hiddenChrome,
+                            hiddenChrome.SourceAppUserModelId,
+                            cacheOnly: true
+                        );
+                    }
+                }
+
                 var orderedSessions = sessions
                     .Where(session =>
                         !string.IsNullOrWhiteSpace(session.SourceAppUserModelId))
                     // The extension replaces Chrome's SMTC session while it is active.
                     .Where(session =>
                         !(extensionActive &&
-                          session.SourceAppUserModelId.Contains("chrome", StringComparison.OrdinalIgnoreCase)))
-                    .OrderByDescending(session =>
+                          session.SourceAppUserModelId.Contains("chrome", StringComparison.OrdinalIgnoreCase))).OrderByDescending(session =>
                         session.GetPlaybackInfo().PlaybackStatus ==
                         GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
                     .GroupBy(session =>
@@ -865,6 +936,7 @@ namespace AuraNotch.App
                 else if (isExtensionSourceShown && !IsChromeExtensionActive)
                 {
                     isExtensionSourceShown = false;
+                    isExtensionPlaying = false;
 
                     SendToWebView(new
                     {
@@ -880,7 +952,12 @@ namespace AuraNotch.App
 
                 foreach (string id in removedIds)
                 {
-                    mediaCache.Remove(id);
+                    // Keep Chrome's cache in memory for artwork/artist while the extension is active,
+                    // but still remove the duplicate SMTC Chrome chip from the UI.
+                    if (!(extensionActive && id.Contains("chrome", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        mediaCache.Remove(id);
+                    }
 
                     SendToWebView(new
                     {
@@ -898,13 +975,33 @@ namespace AuraNotch.App
                     .FirstOrDefault(id =>
                         !string.IsNullOrWhiteSpace(id));
 
-                if (selectedSourceId == null ||
-                    !activeIds.Contains(selectedSourceId))
+                if (playingSourceId == null && extensionActive && isExtensionPlaying)
                 {
-                    selectedSourceId = playingSourceId ?? activeIds.FirstOrDefault();
+                    playingSourceId = ChromeExtensionSourceId;
+                }
 
-                    if (selectedSourceId != null)
+                bool playbackSourceChanged =
+    playingSourceId != null && playingSourceId != lastPlayingSourceId;
+
+                if (playbackSourceChanged)
+                {
+                    manualSelectionLocked = false;
+                }
+
+                lastPlayingSourceId = playingSourceId;
+
+                bool isSelectedPlaying = selectedSourceId != null &&
+                    mediaCache.TryGetValue(selectedSourceId, out var selCache) &&
+                    selCache.IsPlaying == true;
+
+                if (selectedSourceId == null ||
+                    !activeIds.Contains(selectedSourceId) ||
+                    (!manualSelectionLocked && !isSelectedPlaying && playingSourceId != null && playingSourceId != selectedSourceId))
+                {
+                    string? nextId = playingSourceId ?? activeIds.FirstOrDefault();
+                    if (nextId != null && nextId != selectedSourceId)
                     {
+                        selectedSourceId = nextId;
                         SendToWebView(new
                         {
                             action = "selectSource",
@@ -930,13 +1027,14 @@ namespace AuraNotch.App
         // ==========================================
 
         private async Task UpdateSessionMetadataAsync(
-            GlobalSystemMediaTransportControlsSession session,
-            string appId
-        )
+         GlobalSystemMediaTransportControlsSession session,
+         string appId,
+         bool cacheOnly = false
+     )
         {
-            // When the Chrome extension is actively sending exact DOM video state,
-            // let it drive Chrome instead of Windows SMTC.
-            if (IsChromeExtensionActive &&
+            // When the Chrome extension is active, only refresh cache (never push UI updates).
+            if (!cacheOnly &&
+                IsChromeExtensionActive &&
                 appId.Contains("chrome", StringComparison.OrdinalIgnoreCase))
             {
                 return;
@@ -1166,31 +1264,34 @@ namespace AuraNotch.App
                     ? positionSeconds / durationSeconds * 100
                     : 0;
 
-                SendToWebView(new
+                if (!cacheOnly)
                 {
-                    action = "upsertSource",
-
-                    source = new
+                    SendToWebView(new
                     {
-                        id = appId,
-                        name = GetFriendlyAppName(appId),
+                        action = "upsertSource",
 
-                        title = title,
-                        artist = artist,
+                        source = new
+                        {
+                            id = appId,
+                            name = GetFriendlyAppName(appId),
 
-                        albumArt = cache.AlbumArt != previousArt ? cache.AlbumArt : null,
+                            title = title,
+                            artist = artist,
 
-                        durationSeconds = durationSeconds,
-                        positionSeconds = positionSeconds,
-                        progress = progress,
+                            albumArt = cache.AlbumArt != previousArt ? cache.AlbumArt : null,
 
-                        isPlaying = isPlaying
+                            durationSeconds = durationSeconds,
+                            positionSeconds = positionSeconds,
+                            progress = progress,
+
+                            isPlaying = isPlaying
+                        }
+                    });
+
+                    if (string.Equals(selectedSourceId, appId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        RequestLyricsForTrack(appId, title, artist, durationSeconds);
                     }
-                });
-
-                if (string.Equals(selectedSourceId, appId, StringComparison.OrdinalIgnoreCase))
-                {
-                    RequestLyricsForTrack(appId, title, artist, durationSeconds);
                 }
             }
             catch (Exception ex)
@@ -1379,6 +1480,7 @@ namespace AuraNotch.App
                             out JsonElement sourceId))
                         {
                             selectedSourceId = sourceId.GetString();
+                            manualSelectionLocked = true;
                         }
                         break;
 
@@ -1958,14 +2060,65 @@ namespace AuraNotch.App
 
         private static string CleanTrackTitle(string title)
         {
+            // Remove anything in (...) or [...] like (Official Video), [Lyrics], (4K)
             string cleaned = Regex.Replace(title, @"\s*[\(\[].*?[\)\]]", "");
+
+            // Remove trailing " - YouTube" / " - YouTube Music" from Chrome tab titles
             cleaned = Regex.Replace(
                 cleaned,
-                @"\s*-\s*(Remaster(ed)?|Single|Radio Edit|Live|Acoustic|Bonus Track).*$",
+                @"\s*-\s*YouTube(\s+Music)?\s*$",
                 "",
                 RegexOptions.IgnoreCase
             );
-            return cleaned.Trim();
+
+            // Remove YouTube suffixes after " - "
+            cleaned = Regex.Replace(
+                cleaned,
+                @"\s*-\s*(Remaster(ed)?|Single|Radio Edit|Live|Acoustic|Bonus Track|Official.*|Lyric(al|s)?.*|Full\s*(Video|Song|Audio)?|Audio|Video).*$",
+                "",
+                RegexOptions.IgnoreCase
+            );
+
+            // For "Song Name | Movie | Channel" on YouTube, keep the first part
+            int pipeIdx = cleaned.IndexOf('|');
+            if (pipeIdx > 0)
+            {
+                cleaned = cleaned[..pipeIdx];
+            }
+
+            // Strip trailing standalone keywords like "Official Video", "Lyrics", "4K"
+            cleaned = Regex.Replace(
+                cleaned,
+                @"\b(official\s*(music\s*)?(video|audio)|lyric(al|s)?\s*(video)?|full\s*(song|video|audio)|4k|hd)\b",
+                "",
+                RegexOptions.IgnoreCase
+            );
+
+            return Regex.Replace(cleaned, @"\s{2,}", " ").Trim(' ', '-', '|', ':');
+        }
+
+        private static string CleanArtistName(string artist)
+        {
+            if (string.IsNullOrWhiteSpace(artist))
+                return "";
+
+            string cleaned = artist
+                .Replace(" - Topic", "", StringComparison.OrdinalIgnoreCase)
+                .Replace("VEVO", "", StringComparison.OrdinalIgnoreCase)
+                .Trim();
+
+            string lower = cleaned.ToLowerInvariant();
+            if (lower.Contains("youtube") ||
+                lower.Contains("chrome") ||
+                lower.Contains(".com") ||
+                lower is "unknown" or "t-series" or "zee music company" or
+                "sony music india" or "saregama music" or "yrf" or
+                "tips official" or "speed records" or "desi music factory")
+            {
+                return "";
+            }
+
+            return cleaned;
         }
 
         // ==========================================
@@ -2177,6 +2330,7 @@ namespace AuraNotch.App
             ['स'] = "s",
             ['ह'] = "h",
             ['ळ'] = "l",
+            ['\u095E'] = "f", // precomposed फ़
         };
 
         private static readonly Dictionary<char, string> NuktaMap = new()
@@ -2259,9 +2413,7 @@ namespace AuraNotch.App
                     bool isWordEnd =
                         next == '\0' ||
                         char.IsWhiteSpace(next) ||
-                        char.IsPunctuation(next) ||
-                        next == '\u0902' || // anusvara
-                        next == '\u0901';   // chandrabindu
+                        char.IsPunctuation(next);
 
                     if (!isWordEnd)
                     {
@@ -2390,8 +2542,31 @@ namespace AuraNotch.App
                 try
                 {
                     string cleanTitle = CleanTrackTitle(title);
+                    string cleanArtist = CleanArtistName(artist);
+                    bool isBrowserSource =
+                        sourceId == ChromeExtensionSourceId ||
+                        sourceId.Contains("chrome", StringComparison.OrdinalIgnoreCase) ||
+                        sourceId.Contains("edge", StringComparison.OrdinalIgnoreCase) ||
+                        sourceId.Contains("firefox", StringComparison.OrdinalIgnoreCase);
+
+                    // Normalize en-dash / em-dash to standard hyphen so YouTube titles split cleanly
+                    string normalizedTitle = cleanTitle.Replace('–', '-').Replace('—', '-');
+                    if (isBrowserSource && string.IsNullOrWhiteSpace(cleanArtist) && normalizedTitle.Contains(" - "))
+                    {
+                        var parts = normalizedTitle.Split(" - ", 2, StringSplitOptions.TrimEntries);
+                        if (parts.Length == 2)
+                        {
+                            cleanArtist = parts[0];
+                            cleanTitle = parts[1];
+                        }
+                    }
+
+                    System.Diagnostics.Debug.WriteLine(
+                        $"[LYRICS] source={sourceId} | rawTitle='{title}' | rawArtist='{artist}' | cleanTitle='{cleanTitle}' | cleanArtist='{cleanArtist}' | dur={durationSeconds:F1}"
+                    );
+
                     string trackEnc = Uri.EscapeDataString(cleanTitle);
-                    string artistEnc = Uri.EscapeDataString(artist.Trim());
+                    string artistEnc = Uri.EscapeDataString(cleanArtist);
 
                     // 1. Exact match on LRCLIB (keep it even if Indic/Urdu — TransliterateToEnglish handles it)
                     string url = $"https://lrclib.net/api/get?track_name={trackEnc}&artist_name={artistEnc}";
@@ -2420,8 +2595,12 @@ namespace AuraNotch.App
                     // 2. Search LRCLIB only if exact match failed — strictly filter by title, artist, and duration
                     if (result.Length == 0)
                     {
+                        string searchQuery = string.IsNullOrWhiteSpace(cleanArtist)
+                            ? cleanTitle
+                            : $"{cleanTitle} {cleanArtist}";
                         string searchUrl =
-                            $"https://lrclib.net/api/search?q={Uri.EscapeDataString($"{cleanTitle} {artist}".Trim())}";
+                            $"https://lrclib.net/api/search?q={Uri.EscapeDataString(searchQuery.Trim())}";
+                        System.Diagnostics.Debug.WriteLine($"[LYRICS SEARCH] {searchUrl}");
                         HttpResponseMessage searchResp = await lyricsHttp.GetAsync(searchUrl);
 
                         if (searchResp.IsSuccessStatusCode)
@@ -2453,21 +2632,23 @@ namespace AuraNotch.App
                                             : double.MaxValue;
 
                                         bool titleMatches = IsTrackMatch(cleanTitle, candTitle);
-                                        bool artistMatches = string.IsNullOrWhiteSpace(artist) || IsTrackMatch(artist, candArtist);
+                                        bool artistMatches = string.IsNullOrWhiteSpace(cleanArtist) || IsTrackMatch(cleanArtist, candArtist);
 
                                         return new { lines, hasSynced, durDiff, titleMatches, artistMatches };
                                     })
-                                    .Where(x => x.lines.Length > 0 && x.titleMatches && x.artistMatches)
-                                    // Reject synced lyrics that are from a different length edit (> 5s off)
-                                    .Where(x => durationSeconds <= 0 || x.durDiff <= 5.0)
-                                    // Rank closest duration FIRST, then prefer synced over plain
-                                    .OrderBy(x => x.durDiff)
+                                    .Where(x => x.lines.Length > 0 && x.titleMatches && (isBrowserSource || x.artistMatches))
+                                    // Allow a wider duration gap for YouTube music videos (intros/outros)
+                                    .Where(x => durationSeconds <= 0 || isBrowserSource || x.durDiff <= 5.0)
+                                    // Prefer artist match first, then synced lyrics, then closest duration
+                                    .OrderByDescending(x => x.artistMatches)
                                     .ThenByDescending(x => x.hasSynced)
+                                    .ThenBy(x => x.durDiff)
                                     .FirstOrDefault();
 
                                 if (best != null)
                                 {
                                     result = best.lines;
+                                    System.Diagnostics.Debug.WriteLine($"[LYRICS RESULT] count={result.Length} for '{cleanTitle}' / '{cleanArtist}'");
                                 }
                             }
                         }
