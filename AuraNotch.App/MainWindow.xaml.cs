@@ -20,11 +20,77 @@ using Windows.Media.Control;
 using Windows.Storage.Streams;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
+using System.Diagnostics;
 
 namespace AuraNotch.App
 {
     public partial class MainWindow : Window
     {
+        private const string AppVersion = "1.0.0"; // Bump this with each release
+        private const string GitHubOwner = "amitesh0304";
+        private const string GitHubRepo = "AuraNotch";
+
+        private async Task CheckForUpdatesAsync()
+        {
+            try
+            {
+                using var http = new HttpClient();
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("AuraNotch-Updater");
+
+                string json = await http.GetStringAsync(
+                    $"https://api.github.com/repos/{GitHubOwner}/{GitHubRepo}/releases/latest");
+
+                using var doc = JsonDocument.Parse(json);
+                string tag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
+                string latestVerStr = tag.TrimStart('v', 'V');
+
+                if (!Version.TryParse(latestVerStr, out var latestVer) ||
+                    !Version.TryParse(AppVersion, out var currentVer) ||
+                    latestVer <= currentVer)
+                {
+                    return; // Already up to date
+                }
+
+                // Find AuraNotch_Setup.exe in the release assets
+                string? downloadUrl = null;
+                foreach (var asset in doc.RootElement.GetProperty("assets").EnumerateArray())
+                {
+                    string name = asset.GetProperty("name").GetString() ?? "";
+                    if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                    {
+                        downloadUrl = asset.GetProperty("browser_download_url").GetString();
+                        break;
+                    }
+                }
+
+                if (string.IsNullOrEmpty(downloadUrl)) return;
+
+                var result = System.Windows.MessageBox.Show(
+                    $"AuraNotch {tag} is available (you have v{AppVersion}).\n\nDownload and install now?",
+                    "AuraNotch Update",
+                    System.Windows.MessageBoxButton.YesNo,
+                    System.Windows.MessageBoxImage.Information);
+
+                if (result != System.Windows.MessageBoxResult.Yes) return;
+
+                string tempPath = Path.Combine(Path.GetTempPath(), "AuraNotch_Setup.exe");
+                byte[] data = await http.GetByteArrayAsync(downloadUrl);
+                await File.WriteAllBytesAsync(tempPath, data);
+
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = tempPath,
+                    Arguments = "/VERYSILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS /NORESTART",
+                    UseShellExecute = true
+                });
+
+                System.Windows.Application.Current.Shutdown();
+            }
+            catch
+            {
+                // Silently ignore network/offline errors on startup
+            }
+        }
         private const int GWL_EXSTYLE = -20;
         private const int WS_EX_TRANSPARENT = 0x00000020;
         private const int WS_EX_TOOLWINDOW = 0x00000080;
@@ -485,8 +551,10 @@ namespace AuraNotch.App
         private async void Window_Loaded(
             object sender,
             RoutedEventArgs e
+           
         )
         {
+            _ = CheckForUpdatesAsync();
             Left = (SystemParameters.PrimaryScreenWidth - Width) / 2;
             Top = 0;
             Topmost = true;
