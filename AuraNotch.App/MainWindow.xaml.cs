@@ -26,7 +26,7 @@ namespace AuraNotch.App
 {
     public partial class MainWindow : Window
     {
-        private const string AppVersion = "1.0.0"; // Bump this with each release
+        private const string AppVersion = "1.0.1"; // Bump this with each release
         private const string GitHubOwner = "amitesh0304";
         private const string GitHubRepo = "AuraNotch";
 
