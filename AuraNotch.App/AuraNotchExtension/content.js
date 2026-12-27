@@ -22,6 +22,18 @@ function findActiveMedia() {
     const visibility = isAudio ? 0.5 : getVisibilityScore(el);
     if (visibility <= 0.1 && el.paused) continue;
 
+    // Skip paused background Reels when sitting in Instagram DMs
+    const onInstagramMessages =
+      location.hostname.includes("instagram.com") &&
+      location.pathname.startsWith("/direct/");
+    if (onInstagramMessages && el.paused) continue;
+
+    // Also skip visually hidden paused videos (opacity: 0, display: none, etc.)
+    const style = window.getComputedStyle(el);
+    if (el.paused && (style.display === "none" || style.visibility === "hidden" || style.opacity === "0")) {
+      continue;
+    }
+
     // Prefer currently playing and most-visible media
     const score = (el.paused ? 0 : 10) + visibility;
     if (score > bestScore) {

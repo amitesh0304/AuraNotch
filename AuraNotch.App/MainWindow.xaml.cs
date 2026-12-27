@@ -21,12 +21,13 @@ using Windows.Storage.Streams;
 using Forms = System.Windows.Forms;
 using Drawing = System.Drawing;
 using System.Diagnostics;
+using Microsoft.Win32;
 
 namespace AuraNotch.App
 {
     public partial class MainWindow : Window
     {
-        private const string AppVersion = "1.0.1"; // Bump this with each release
+        private const string AppVersion = "1.0.2"; // Bump this with each release
         private const string GitHubOwner = "amitesh0304";
         private const string GitHubRepo = "AuraNotch";
 
@@ -97,7 +98,15 @@ namespace AuraNotch.App
 
         private Forms.NotifyIcon? _trayIcon;
         private Forms.ToolStripMenuItem? _pauseMenuItem;
+        private Forms.ToolStripMenuItem? _startupMenuItem;
+        private const string StartupRunKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+        private const string StartupValueName = "AuraNotch";
         private bool _isPaused;
+        private bool _isHiddenForFullscreen;
+        private const double ReferenceScreenWidth = 1536.0; // Change to 1920.0 if you use 1080p at 100% scaling
+        private double _barScale = 1.0;
+        private double _notchScale = 1.0;
+        private DateTimeOffset _lastFullscreenCheck = DateTimeOffset.MinValue;
 
         private readonly DispatcherTimer hoverTimer;
         private readonly DispatcherTimer mediaRefreshTimer;
@@ -212,6 +221,45 @@ namespace AuraNotch.App
             IntPtr hWnd,
             out RECT lpRect
         );
+
+        private enum QUERY_USER_NOTIFICATION_STATE
+        {
+            QUNS_NOT_PRESENT = 1,
+            QUNS_BUSY = 2,
+            QUNS_RUNNING_D3D_FULL_SCREEN = 3,
+            QUNS_PRESENTATION_MODE = 4,
+            QUNS_ACCEPTS_NOTIFICATIONS = 5,
+            QUNS_QUIET_TIME = 6,
+            QUNS_APP = 7
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MONITORINFO
+        {
+            public int cbSize;
+            public RECT rcMonitor;
+            public RECT rcWork;
+            public uint dwFlags;
+        }
+
+        [DllImport("shell32.dll")]
+        private static extern int SHQueryUserNotificationState(out QUERY_USER_NOTIFICATION_STATE pquns);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+
+        [DllImport("user32.dll")]
+        private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+        private const uint MONITOR_DEFAULTTONEAREST = 2;
+        private const int GWL_STYLE = -16;
+        private const int WS_CAPTION = 0x00C00000;
 
         [DllImport("gdi32.dll")]
         private static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
@@ -449,7 +497,9 @@ namespace AuraNotch.App
                 Interval = TimeSpan.FromMilliseconds(16)
             };
 
-            hoverTimer.Tick += HoverTimer_Tick;
+            
+
+        hoverTimer.Tick += HoverTimer_Tick;
 
             mediaRefreshTimer = new DispatcherTimer
             {
@@ -500,6 +550,12 @@ namespace AuraNotch.App
             _pauseMenuItem = new Forms.ToolStripMenuItem("Pause AuraNotch");
             _pauseMenuItem.Click += (_, _) => Dispatcher.Invoke(TogglePause);
             menu.Items.Add(_pauseMenuItem);
+            _startupMenuItem = new Forms.ToolStripMenuItem("Start with Windows")
+            {
+                Checked = IsStartupEnabled()
+            };
+            _startupMenuItem.Click += (_, _) => Dispatcher.Invoke(ToggleStartup);
+            menu.Items.Add(_startupMenuItem);
 
             menu.Items.Add(new Forms.ToolStripSeparator());
 
@@ -516,6 +572,56 @@ namespace AuraNotch.App
             };
 
             _trayIcon.DoubleClick += (_, _) => Dispatcher.Invoke(TogglePause);
+        }
+
+        private static bool IsStartupEnabled()
+        {
+            try
+            {
+                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(StartupRunKey, false);
+                return key?.GetValue(StartupValueName) is string value &&
+                       !string.IsNullOrWhiteSpace(value);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void SetStartupEnabled(bool enable)
+        {
+            try
+            {
+                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(StartupRunKey, true);
+                if (key == null) return;
+
+                if (enable)
+                {
+                    string exePath = Environment.ProcessPath ?? string.Empty;
+                    if (!string.IsNullOrEmpty(exePath))
+                    {
+                        key.SetValue(StartupValueName, $"\"{exePath}\"");
+                    }
+                }
+                else
+                {
+                    key.DeleteValue(StartupValueName, false);
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("Startup registry error: " + ex.Message);
+            }
+        }
+
+        private void ToggleStartup()
+        {
+            bool nextState = !IsStartupEnabled();
+            SetStartupEnabled(nextState);
+            if (_startupMenuItem != null)
+            {
+                _startupMenuItem.Checked = nextState;
+            }
         }
 
         private void TogglePause()
@@ -611,6 +717,7 @@ namespace AuraNotch.App
                             pageScale / (windowsScale * AuraWebView.ZoomFactor);
                     }
 
+                    ApplyResponsiveScale();
                     hoverTimer.Start();
 
                     SampleNetworkBytes(out lastBytesReceived, out lastBytesSent);
@@ -1898,6 +2005,68 @@ namespace AuraNotch.App
         // HOVER EXPANSION
         // ==========================================
 
+        private bool IsFullscreenAppActive()
+        {
+            // 1. Exclusive fullscreen games (DirectX) and presentation mode
+            if (SHQueryUserNotificationState(out var state) == 0)
+            {
+                if (state == QUERY_USER_NOTIFICATION_STATE.QUNS_RUNNING_D3D_FULL_SCREEN ||
+                    state == QUERY_USER_NOTIFICATION_STATE.QUNS_PRESENTATION_MODE)
+                {
+                    return true;
+                }
+            }
+
+            // 2. Foreground window check for borderless games and fullscreen video players
+            IntPtr fg = GetForegroundWindow();
+            IntPtr self = new WindowInteropHelper(this).Handle;
+            if (fg == IntPtr.Zero || fg == self)
+                return false;
+
+            // Ignore the Windows desktop and taskbar
+            var className = new StringBuilder(64);
+            GetClassName(fg, className, className.Capacity);
+            string cls = className.ToString();
+            if (cls is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd")
+                return false;
+
+            // Skip normal maximized apps (Chrome tabs, Visual Studio, etc.) that still have a title bar
+            int style = GetWindowLong(fg, GWL_STYLE);
+            if ((style & WS_CAPTION) == WS_CAPTION)
+                return false;
+
+            if (!GetWindowRect(fg, out RECT winRect))
+                return false;
+
+            IntPtr monitor = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
+            MONITORINFO mi = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+            if (!GetMonitorInfo(monitor, ref mi))
+                return false;
+
+            const int tolerance = 2;
+            return winRect.Left <= mi.rcMonitor.Left + tolerance &&
+                   winRect.Top <= mi.rcMonitor.Top + tolerance &&
+                   winRect.Right >= mi.rcMonitor.Right - tolerance &&
+                   winRect.Bottom >= mi.rcMonitor.Bottom - tolerance;
+        }
+
+        private void ApplyResponsiveScale()
+        {
+            double screenWidth = SystemParameters.PrimaryScreenWidth;
+            double ratio = screenWidth / ReferenceScreenWidth;
+
+            // Half width (0.5) => bar is 60% (-40%), notch is 75% (-25%)
+            _barScale = Math.Clamp(0.2 + (0.8 * ratio), 0.45, 1.30);
+            _notchScale = Math.Clamp(0.5 + (0.5 * ratio), 0.60, 1.25);
+
+            SendToWebView(new
+            {
+                action = "setScale",
+                barScale = _barScale,
+                notchScale = _notchScale
+            });
+        }
+
         private void HoverTimer_Tick(
             object? sender,
             EventArgs e
@@ -1905,6 +2074,37 @@ namespace AuraNotch.App
         {
             if (!isWebViewReady || isInteractionLocked || _isPaused)
                 return;
+
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            if ((now - _lastFullscreenCheck).TotalMilliseconds >= 300)
+            {
+                _lastFullscreenCheck = now;
+                bool fullscreen = IsFullscreenAppActive();
+
+                if (fullscreen && !_isHiddenForFullscreen)
+                {
+                    _isHiddenForFullscreen = true;
+                    if (isExpanded)
+                    {
+                        isExpanded = false;
+                        HitShield.Visibility = Visibility.Collapsed;
+                        SetClickThrough(true);
+                        SendToWebView(new { action = "collapse" });
+                    }
+                    Hide();
+                    return;
+                }
+                else if (!fullscreen && _isHiddenForFullscreen)
+                {
+                    _isHiddenForFullscreen = false;
+                    Show();
+                }
+            }
+
+            if (_isHiddenForFullscreen)
+                return;
+
+            
 
             int? currentVolume = GetWindowsVolume();
             if (currentVolume.HasValue && currentVolume.Value != lastWindowsVolume)
@@ -1937,16 +2137,16 @@ namespace AuraNotch.App
             int relY = cursor.Y - rect.Top;
 
             bool shouldBeOpen = isExpanded
-                ? (
-                    Math.Abs(relX) <= 285 * scaleX &&
-                    relY >= 0 &&
-                    relY <= 174 * scaleY
-                  )
-                : (
-                    Math.Abs(relX) <= 91 * scaleX &&
-                    relY >= 0 &&
-                    relY <= 4 * scaleY
-                  );
+            ? (
+                Math.Abs(relX) <= 285 * _notchScale * scaleX &&
+                relY >= 0 &&
+                relY <= 174 * _notchScale * scaleY
+              )
+            : (
+                Math.Abs(relX) <= 91 * _barScale * scaleX &&
+                relY >= 0 &&
+                relY <= 4 * scaleY
+              );
 
             if (shouldBeOpen && !isExpanded)
             {
@@ -2012,7 +2212,7 @@ namespace AuraNotch.App
             // Everything outside this region is 100% click-through to windows underneath.
             var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
             int windowWidthPx = (int)Math.Round(Width * dpi.DpiScaleX);
-            int barWidthPx = (int)Math.Round(182 * dpi.DpiScaleX);
+            int barWidthPx = (int)Math.Round(182 * _barScale * dpi.DpiScaleX);
             int barHeightPx = (int)Math.Round(4 * dpi.DpiScaleY);
 
             int left = (windowWidthPx - barWidthPx) / 2;
@@ -2521,6 +2721,13 @@ namespace AuraNotch.App
 
             if (result.Length > 0 && char.IsLetter(result[0]))
                 result = char.ToUpper(result[0]) + result[1..];
+
+            result = Regex.Replace(
+                result,
+                @"\bish(a?[kq])\b",
+                m => char.IsUpper(m.Value[0]) ? "Ishq" : "ishq",
+                RegexOptions.IgnoreCase
+            );
 
             return result;
         }

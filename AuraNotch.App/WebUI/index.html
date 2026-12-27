@@ -11,6 +11,8 @@
 
 							<style>
 								:root {
+								--notch-scale: 1;
+								/* keep all your existing variables below */
 								--bg-expanded: rgba(28, 23, 20, 0.90);
 								--surface: rgba(43, 36, 32, 0.72);
 								--accent: #E6E0DA;
@@ -69,7 +71,7 @@
 								/* HOVER ZONE */
 
 								.hover-zone {
-								width: 182px;
+								width: calc(var(--bar-width) + 2px);
 								height: 4px;
 								margin: 0 auto;
 								padding-top: var(--top-distance);
@@ -78,8 +80,8 @@
 								}
 
 								.hover-zone.open {
-								width: var(--island-width);
-								height: calc(var(--island-height) + 6px);
+								width: calc(var(--island-width) * var(--notch-scale));
+								height: calc(var(--island-height) * var(--notch-scale) + 6px);
 								background: rgba(0, 0, 0, 0.01);
 								}
 								/* ISLAND */
@@ -110,6 +112,8 @@
 								.notch.open {
 								width: var(--island-width);
 								height: var(--island-height);
+								transform: scale(var(--notch-scale));
+								/* keep all your existing styles below */
 
 								background: var(--bg-expanded);
 								border-radius: 20px;
@@ -1555,10 +1559,10 @@
 			const lyricsPanel = document.getElementById("lyricsPanel");
 			const syncButton = document.getElementById("syncButton");
 			let isLyricsAutoScroll = true;
-			
+
 
 			// Stop auto-following when the user manually scrolls the lyrics panel
-			["wheel", "touchmove", "pointerdown"].forEach(evt => {
+			["touchmove", "pointerdown"].forEach(evt => {
 			lyricsPanel.addEventListener(evt, event => {
 			// Clicking a lyric line to seek should not break auto-scroll
 			if (evt === "pointerdown" && event.target.closest(".lyric-line.seekable")) {
@@ -1567,6 +1571,19 @@
 			isLyricsAutoScroll = false;
 			}, { passive: true });
 			});
+
+			// Limit mouse wheel scroll to ~1-2 lyric lines per tick
+			lyricsPanel.addEventListener("wheel", event => {
+			event.preventDefault();
+			isLyricsAutoScroll = false;
+
+			const lineStep = 24; // 18 ≈ 1 line, 36 ≈ 2 lines
+			const delta = Math.abs(event.deltaY) >= 50
+			? Math.sign(event.deltaY) * lineStep
+			: event.deltaY * 0.4;
+
+			lyricsPanel.scrollTop += delta;
+			}, { passive: false });
 
 			syncButton.addEventListener("click", event => {
 			event.stopPropagation();
@@ -1577,7 +1594,7 @@
 			}
 			});;
 
-			
+
 			const controlsGroup = document.getElementById("controlsGroup");
 
 			const playButton = document.getElementById("playButton");
@@ -2526,51 +2543,71 @@ function extractColorFromAlbumArt(src) {
 				volumeIcon.innerHTML =
 				'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>' +
 				'<path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>';
-				}
-				}
+					}
+					}
 
-				function updateVolumeSlider() {
-				const value = Math.round(Number(volumeSlider.value));
-				volumeSlider.style.setProperty("--volume-progress", value + "%");
-				if (value > 0) {
-				lastNonZeroVolume = value;
-				}
-				if (volumeValue) {
-				volumeValue.textContent = value === 0 ? "Muted" : value + "%";
-				}
-				updateVolumeIcon(value);
-				}
+					function updateVolumeSlider() {
+					const value = Math.round(Number(volumeSlider.value));
+					volumeSlider.style.setProperty("--volume-progress", value + "%");
+					if (value > 0) {
+					lastNonZeroVolume = value;
+					}
+					if (volumeValue) {
+					volumeValue.textContent = value === 0 ? "Muted" : value + "%";
+					}
+					updateVolumeIcon(value);
+					}
 
-				function showVolumeValue() {
-				if (!volumeValue) return;
+					function showVolumeValue() {
+					if (!volumeValue) return;
 
-				volumeValue.classList.add("visible");
-				clearTimeout(volumeFadeTimer);
+					volumeValue.classList.add("visible");
+					clearTimeout(volumeFadeTimer);
 
-				volumeFadeTimer = setTimeout(() => {
-				volumeValue.classList.remove("visible");
-				}, 1500);
-				}
+					volumeFadeTimer = setTimeout(() => {
+					volumeValue.classList.remove("visible");
+					}, 1500);
+					}
 
-				volumeButton.addEventListener("click", event => {
-				event.stopPropagation();
-				const current = Math.round(Number(volumeSlider.value));
-				const nextValue = current > 0 ? 0 : (lastNonZeroVolume > 0 ? lastNonZeroVolume : 50);
+					volumeButton.addEventListener("click", event => {
+					event.stopPropagation();
+					const current = Math.round(Number(volumeSlider.value));
+					const nextValue = current > 0 ? 0 : (lastNonZeroVolume > 0 ? lastNonZeroVolume : 50);
 
-				volumeSlider.value = nextValue;
-				updateVolumeSlider();
-				showVolumeValue();
+					volumeSlider.value = nextValue;
+					updateVolumeSlider();
+					showVolumeValue();
 
-				sendToWpf({ action: "volume", value: nextValue, sourceId: activeSourceId });
-				});
+					sendToWpf({ action: "volume", value: nextValue, sourceId: activeSourceId });
+					});
 
-				volumeSlider.addEventListener("input", event => {
-				const value = Math.round(Number(event.target.value));
-				updateVolumeSlider();
-				showVolumeValue();
+					volumeSlider.addEventListener("input", event => {
+					const value = Math.round(Number(event.target.value));
+					updateVolumeSlider();
+					showVolumeValue();
 
-				sendToWpf({ action: "volume", value: value, sourceId: activeSourceId });
-				});
+					sendToWpf({ action: "volume", value: value, sourceId: activeSourceId });
+					});
+
+					const volumeControl = volumeSlider.closest(".volume-control") || volumeSlider;
+
+					volumeControl.addEventListener("wheel", event => {
+					event.preventDefault();
+					event.stopPropagation();
+
+					const step = 2; // Change to 5 for faster volume steps per wheel tick
+					const current = Math.round(Number(volumeSlider.value));
+					const delta = event.deltaY < 0 ? step : -step;
+					const nextValue = Math.max(0, Math.min(100, current + delta));
+
+					if (nextValue === current) return;
+
+					volumeSlider.value = nextValue;
+					updateVolumeSlider();
+					showVolumeValue();
+
+					sendToWpf({ action: "volume", value: nextValue, sourceId: activeSourceId });
+				}, { passive: false });
 
 				/* UNIFIED TIMELINE (SINGLE SOURCE OF TRUTH) */
 
@@ -2723,32 +2760,41 @@ function extractColorFromAlbumArt(src) {
 			const data = event.data;
 			if (!data || typeof data !== "object") return;
 			if (data.action === "setVolume" && typeof data.value === "number") {
-			const nextVolume = Math.max(0, Math.min(100, Math.round(data.value)));
-			const currentVolume = Math.round(Number(volumeSlider.value));
+				const nextVolume = Math.max(0, Math.min(100, Math.round(data.value)));
+				const currentVolume = Math.round(Number(volumeSlider.value));
 
-			if (data.silent) {
-			volumeSlider.value = nextVolume;
-			updateVolumeSlider();
-			return;
-			}
+				if (data.silent) {
+				volumeSlider.value = nextVolume;
+				updateVolumeSlider();
+				return;
+				}
 
-			if (nextVolume !== currentVolume) {
-			volumeSlider.value = nextVolume;
-			updateVolumeSlider();
-			showVolumeValue();
-			}
-			}
+				if (nextVolume !== currentVolume) {
+				volumeSlider.value = nextVolume;
+				updateVolumeSlider();
+				showVolumeValue();
+				}
+				}
 
 
 
-			if (data.action === "expand") setExpanded(true);
-			if (data.action === "collapse") setExpanded(false);
+				if (data.action === "expand") setExpanded(true);
+				if (data.action === "setScale") {
+				if (typeof data.barScale === "number") {
+				const barWidth = Math.round(180 * data.barScale);
+				document.documentElement.style.setProperty("--bar-width", barWidth + "px");
+				}
+				if (typeof data.notchScale === "number") {
+				document.documentElement.style.setProperty("--notch-scale", String(data.notchScale));
+				}
+				}
+				if (data.action === "collapse") setExpanded(false);
 
-			if (Array.isArray(data.sources) || data.action === "setSources") {
-			setMediaSources(data.sources || []);
-			}
+				if (Array.isArray(data.sources) || data.action === "setSources") {
+				setMediaSources(data.sources || []);
+				}
 
-			if (data.action === "upsertSource" && data.source) {
+				if (data.action === "upsertSource" && data.source) {
 			upsertMediaSource(data.source);
 			}
 
