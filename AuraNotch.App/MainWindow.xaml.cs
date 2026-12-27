@@ -2436,300 +2436,982 @@ namespace AuraNotch.App
             return c;
         }
 
-        private static readonly Dictionary<char, string> UrduMap = new()
+        private sealed class UrduToken
         {
-            ['ا'] = "a",
-            ['آ'] = "aa",
-            ['ب'] = "b",
-            ['پ'] = "p",
-            ['ت'] = "t",
-            ['ٹ'] = "t",
-            ['ث'] = "s",
-            ['ج'] = "j",
-            ['چ'] = "ch",
-            ['ح'] = "h",
-            ['خ'] = "kh",
-            ['د'] = "d",
-            ['ڈ'] = "d",
-            ['ذ'] = "z",
-            ['ر'] = "r",
-            ['ڑ'] = "r",
-            ['ز'] = "z",
-            ['ژ'] = "zh",
-            ['س'] = "s",
-            ['ش'] = "sh",
-            ['ص'] = "s",
-            ['ض'] = "z",
-            ['ط'] = "t",
-            ['ظ'] = "z",
-            ['ع'] = "a",
-            ['غ'] = "gh",
-            ['ف'] = "f",
-            ['ق'] = "q",
-            ['ک'] = "k",
-            ['ك'] = "k",
-            ['گ'] = "g",
-            ['ل'] = "l",
-            ['م'] = "m",
-            ['ن'] = "n",
-            ['ں'] = "n",
-            ['و'] = "o",
-            ['ہ'] = "h",
-            ['ھ'] = "h",
-            ['ه'] = "h",
-            ['ة'] = "a",
-            ['ء'] = "'",
-            ['ی'] = "y",
-            ['ي'] = "y",
-            ['ے'] = "e",
-            ['ئ'] = "i",
-            ['ؤ'] = "o",
-            ['أ'] = "a",
-            ['إ'] = "i",
-            // Optional Urdu short vowel marks (aerab)
-            ['\u064E'] = "a", // zabar
-            ['\u0650'] = "i", // zer
-            ['\u064F'] = "u", // pesh
-            ['\u0651'] = "",  // tashdeed (skipped)
-            ['\u0652'] = "",  // jazm (skipped)
-            ['،'] = ",",
-            ['۔'] = ".",
-            ['؟'] = "?"
+            public string Text { get; set; } = "";
+            public bool IsVowel { get; set; }
+            public bool IsNasal { get; set; }
+            public string? ExplicitVowel { get; set; }
+            public bool HasSukun { get; set; }
+            public bool IsConsonant => !IsVowel && !IsNasal;
+        }
+
+        // Core universal Urdu grammar & lyrical words (resolves unwritten short vowels across songs)
+        private static readonly Dictionary<string, string> UrduLexicon = new(StringComparer.Ordinal)
+        {
+            // Pronouns, postpositions, particles & short high-frequency words
+            ["میں"] = "me",
+            ["مے"] = "me",
+            ["ہم"] = "hum",
+            ["تم"] = "tum",
+            ["تو"] = "tu",
+            ["وہ"] = "wo",
+            ["وہی"] = "wohi",
+            ["یہ"] = "ye",
+            ["یہی"] = "yehi",
+            ["اس"] = "is",
+            ["اسے"] = "usse",
+            ["اسی"] = "usi",
+            ["ان"] = "in",
+            ["انہیں"] = "unhein",
+            ["جس"] = "jis",
+            ["جسے"] = "jise",
+            ["جو"] = "jo",
+            ["کس"] = "kis",
+            ["کسے"] = "kise",
+            ["کسی"] = "kisi",
+            ["کون"] = "kaun",
+            ["کیا"] = "kya",
+            ["کیوں"] = "kyu",
+            ["یوں"] = "yun",
+            ["کہ"] = "ke",
+            ["کہہ"] = "keh",
+            ["کے"] = "ke",
+            ["کی"] = "ki",
+            ["کا"] = "ka",
+            ["کو"] = "ko",
+            ["سے"] = "se",
+            ["نے"] = "ne",
+            ["پہ"] = "pe",
+            ["پر"] = "par",
+            ["تک"] = "tak",
+            ["بھی"] = "bhi",
+            ["ہی"] = "hi",
+            ["نہ"] = "na",
+            ["نا"] = "na",
+            ["نہیں"] = "nahi",
+            ["ہاں"] = "haan",
+            ["اور"] = "aur",
+            ["یا"] = "ya",
+            ["اب"] = "ab",
+            ["جب"] = "jab",
+            ["کب"] = "kab",
+            ["تب"] = "tab",
+            ["سب"] = "sab",
+            ["بس"] = "bas",
+            ["ہر"] = "har",
+            ["بن"] = "bin",
+            ["بنا"] = "bina",
+            ["بغیر"] = "baghair",
+            ["پھر"] = "phir",
+            ["اگر"] = "agar",
+            ["مگر"] = "magar",
+            ["لیکن"] = "lekin",
+            ["بلکہ"] = "balki",
+            ["کیونکہ"] = "kyunki",
+            ["بے"] = "be",
+            ["ارے"] = "are",
+            ["او"] = "o",
+            ["کچھ"] = "kuchh",
+            ["بہت"] = "bahut",
+            ["کم"] = "kam",
+            ["ذرا"] = "zara",
+            ["صرف"] = "sirf",
+            ["فقط"] = "faqat",
+            ["ایک"] = "ek",
+            ["دو"] = "do",
+            ["تین"] = "teen",
+            ["کئی"] = "kai",
+            ["ایسے"] = "aese",
+            ["ایسا"] = "aisa",
+            ["ایسی"] = "aisi",
+            ["جیسے"] = "jaise",
+            ["جیسا"] = "jaisa",
+            ["جیسی"] = "jaisi",
+            ["کیسے"] = "kaise",
+            ["کیسا"] = "kaisa",
+            ["کیسی"] = "kaisi",
+            ["ویسے"] = "waise",
+            ["ویسا"] = "waisa",
+            ["ویسی"] = "waisi",
+            ["ابھی"] = "abhi",
+            ["کبھی"] = "kabhi",
+            ["سبھی"] = "sabhi",
+            ["تبھی"] = "tabhi",
+            ["یہاں"] = "yahaan",
+            ["یہیں"] = "yahin",
+            ["وہاں"] = "wahaan",
+            ["وہیں"] = "wahin",
+            ["کہاں"] = "kahaan",
+            ["کہیں"] = "kahin",
+            ["جہاں"] = "jahaan",
+
+            // Possessives & object pronouns
+            ["میرا"] = "mera",
+            ["میری"] = "meri",
+            ["میرے"] = "mere",
+            ["تیرا"] = "tera",
+            ["تیری"] = "teri",
+            ["تیرے"] = "tere",
+            ["ہمارا"] = "hamara",
+            ["ہماری"] = "hamari",
+            ["ہمارے"] = "hamare",
+            ["تمہارا"] = "tumhara",
+            ["تمہاری"] = "tumhari",
+            ["تمہارے"] = "tumhare",
+            ["تمھارا"] = "tumhara",
+            ["تمھاری"] = "tumhari",
+            ["تمھارے"] = "tumhare",
+            ["اپنا"] = "apna",
+            ["اپنی"] = "apni",
+            ["اپنے"] = "apne",
+            ["مجھ"] = "mujh",
+            ["مجھے"] = "mujhe",
+            ["تجھ"] = "tujh",
+            ["تجھے"] = "tujhe",
+            ["ہمیں"] = "humein",
+            ["تمہیں"] = "tumhein",
+            ["تمھیں"] = "tumhein",
+
+            // Auxiliaries & common verbs
+            ["ہے"] = "hai",
+            ["ہیں"] = "hain",
+            ["ہوں"] = "hun",
+            ["ہو"] = "ho",
+            ["ہوگا"] = "hoga",
+            ["ہوگی"] = "hogi",
+            ["ہونگے"] = "honge",
+            ["ہوتا"] = "hota",
+            ["ہوتی"] = "hoti",
+            ["ہوتے"] = "hote",
+            ["ہونا"] = "hona",
+            ["ہوا"] = "hua",
+            ["ہوئی"] = "hui",
+            ["ہوئیں"] = "huin",
+            ["ہوئے"] = "hue",
+            ["تھا"] = "tha",
+            ["تھی"] = "thi",
+            ["تھے"] = "the",
+            ["تھیں"] = "thin",
+            ["کر"] = "kar",
+            ["کرنا"] = "karna",
+            ["کرتا"] = "karta",
+            ["کرتی"] = "karti",
+            ["کرتے"] = "karte",
+            ["کرنے"] = "karne",
+            ["کرو"] = "karo",
+            ["کریں"] = "karein",
+            ["کیے"] = "kiye",
+            ["گی"] = "gi",
+            ["گا"] = "ga",
+            ["گے"] = "ge",
+            ["گیا"] = "gaya",
+            ["گئی"] = "gayi",
+            ["گئے"] = "gaye",
+            ["گئیں"] = "gayein",
+            ["مل"] = "mil",
+            ["ملا"] = "mila",
+            ["ملی"] = "mili",
+            ["ملے"] = "mile",
+            ["ملیں"] = "milein",
+            ["ملتا"] = "milta",
+            ["ملتی"] = "milti",
+            ["ملتے"] = "milte",
+            ["ملنا"] = "milna",
+            ["رہ"] = "reh",
+            ["رہا"] = "raha",
+            ["رہی"] = "rahi",
+            ["رہے"] = "rahe",
+            ["رہنا"] = "rehna",
+            ["لگا"] = "laga",
+            ["لگی"] = "lagi",
+            ["لگے"] = "lage",
+            ["دے"] = "de",
+            ["دی"] = "di",
+            ["دیا"] = "diya",
+            ["دیے"] = "diye",
+            ["دیتی"] = "deti",
+            ["دیتا"] = "deta",
+            ["دیتے"] = "dete",
+            ["دینا"] = "dena",
+            ["لے"] = "le",
+            ["لی"] = "li",
+            ["لیا"] = "liya",
+            ["لیے"] = "liye",
+            ["لینا"] = "lena",
+            ["آ"] = "aa",
+            ["آتا"] = "aata",
+            ["آتی"] = "aati",
+            ["آتے"] = "aate",
+            ["آیا"] = "aaya",
+            ["آئی"] = "aayi",
+            ["آئے"] = "aaye",
+            ["آئیں"] = "aaein",
+            ["جا"] = "ja",
+            ["جاتا"] = "jaata",
+            ["جاتی"] = "jaati",
+            ["جاتے"] = "jaate",
+            ["جائے"] = "jaaye",
+            ["جائیں"] = "jaaein",
+            ["پڑا"] = "pada",
+            ["پڑی"] = "padi",
+            ["پڑے"] = "pade",
+            ["کہتا"] = "kehta",
+            ["کہتی"] = "kehti",
+            ["کہتے"] = "kehte",
+            ["دیکھ"] = "dekh",
+            ["دیکھا"] = "dekha",
+            ["دیکھی"] = "dekhi",
+            ["دیکھے"] = "dekhe",
+            ["دیکھوں"] = "dekhun",
+            ["دیکھنا"] = "dekhna",
+            ["سوچ"] = "soch",
+            ["سوچا"] = "socha",
+            ["سوچتا"] = "sochta",
+            ["سوچوں"] = "sochun",
+            ["سوچو"] = "socho",
+            ["سن"] = "sun",
+            ["سنا"] = "suna",
+            ["سنی"] = "suni",
+            ["سننا"] = "sunna",
+            ["چل"] = "chal",
+            ["چلا"] = "chala",
+            ["چلے"] = "chale",
+            ["چلی"] = "chali",
+            ["اتر"] = "utar",
+            ["بھر"] = "bhar",
+            ["مکر"] = "muqar",
+            ["ٹھہرا"] = "thehra",
+            ["چبھتی"] = "chubhti",
+            ["چھوڑو"] = "chhoro",
+            ["بکھرو"] = "bikhro",
+            ["جگاتی"] = "jagati",
+            ["کٹتی"] = "katti",
+            ["پکارتا"] = "pukaarta",
+            ["جانتا"] = "jaanta",
+            ["رونے"] = "rone",
+            ["رونا"] = "rona",
+            ["ہنسنا"] = "hansna",
+            ["بننا"] = "banna",
+            ["سمجھ"] = "samajh",
+            ["بھول"] = "bhool",
+            ["بچھڑ"] = "bichhar",
+
+            // High-frequency song & poetry vocabulary
+            ["شاید"] = "shayad",
+            ["صحیح"] = "sahi",
+            ["غلط"] = "ghalat",
+            ["اکثر"] = "aksar",
+            ["طلب"] = "talab",
+            ["دل"] = "dil",
+            ["بات"] = "baat",
+            ["باتیں"] = "baatein",
+            ["نظر"] = "nazar",
+            ["نظریں"] = "nazrein",
+            ["حیران"] = "hairaan",
+            ["مان"] = "maan",
+            ["تصویر"] = "tasveer",
+            ["تصویریں"] = "tasveerein",
+            ["تنہائی"] = "tanhai",
+            ["تنہائیاں"] = "tanhaiyan",
+            ["تارہ"] = "taara",
+            ["تارے"] = "taare",
+            ["آسرے"] = "aasre",
+            ["آسرا"] = "aasra",
+            ["رات"] = "raat",
+            ["راتیں"] = "raatein",
+            ["منتظر"] = "muntazir",
+            ["انتظار"] = "intezar",
+            ["آج"] = "aaj",
+            ["کل"] = "kal",
+            ["پکار"] = "pukaar",
+            ["کان"] = "kaan",
+            ["یقین"] = "yakeen",
+            ["شاعر"] = "shayar",
+            ["شاعری"] = "shaiyari",
+            ["اجنبی"] = "ajnabi",
+            ["لب"] = "lab",
+            ["لبوں"] = "labon",
+            ["کاش"] = "kaash",
+            ["ہنسی"] = "hasi",
+            ["جگہ"] = "jagah",
+            ["خالی"] = "khaali",
+            ["دور"] = "door",
+            ["یاد"] = "yaad",
+            ["یادیں"] = "yaadein",
+            ["ادھورا"] = "adhoora",
+            ["ادھوری"] = "adhoori",
+            ["ادھورے"] = "adhoore",
+            ["لازم"] = "laazim",
+            ["لازمی"] = "laazmi",
+            ["مسافر"] = "musafir",
+            ["کمی"] = "kami",
+            ["شے"] = "shai",
+            ["حاصل"] = "haasil",
+            ["آنکھ"] = "ankh",
+            ["آنکھوں"] = "ankhon",
+            ["آنکھیں"] = "ankhein",
+            ["نمی"] = "nami",
+            ["وفا"] = "wafa",
+            ["جفا"] = "jafa",
+            ["ہوائیں"] = "hawaein",
+            ["نشانی"] = "nishaani",
+            ["پرانی"] = "puraani",
+            ["پرانا"] = "puraana",
+            ["لفظ"] = "lafz",
+            ["لفظوں"] = "lafzon",
+            ["عکس"] = "aks",
+            ["تلاش"] = "talash",
+            ["شخص"] = "shakhs",
+            ["چہرہ"] = "chehra",
+            ["رخی"] = "rukhi",
+            ["انداز"] = "andaaz",
+            ["آواز"] = "awaaz",
+            ["ناز"] = "naaz",
+            ["ساز"] = "saaz",
+            ["دھن"] = "dhun",
+            ["راستہ"] = "raasta",
+            ["راستے"] = "raastay",
+            ["رستہ"] = "rasta",
+            ["رستے"] = "raste",
+            ["پتا"] = "pata",
+            ["پتے"] = "patte",
+            ["تاش"] = "taash",
+            ["ماضی"] = "maazi",
+            ["بیتی"] = "beeti",
+            ["خواب"] = "khwaab",
+            ["خوابوں"] = "khwabon",
+            ["آنسو"] = "ansoo",
+            ["مشکل"] = "mushkil",
+            ["گھڑی"] = "ghadi",
+            ["جدائی"] = "judaai",
+            ["وقت"] = "waqt",
+            ["دوبارہ"] = "dubara",
+            ["چپ"] = "chup",
+            ["پاس"] = "paas",
+            ["نیا"] = "naya",
+            ["نئی"] = "nayi",
+            ["نئے"] = "naye",
+            ["ساتھ"] = "saath",
+            ["ہاتھ"] = "haath",
+            ["پیار"] = "pyaar",
+            ["عشق"] = "ishq",
+            ["محبت"] = "mohabbat",
+            ["زندگی"] = "zindagi",
+            ["دنیا"] = "duniya",
+            ["خدا"] = "khuda",
+            ["خوش"] = "khush",
+            ["خوشی"] = "khushi",
+            ["خاموش"] = "khamosh",
+            ["خاموشی"] = "khamoshi",
+            ["خوب"] = "khoob",
+            ["غم"] = "gham",
+            ["درد"] = "dard",
+            ["زخم"] = "zakhm",
+            ["سفر"] = "safar",
+            ["منزل"] = "manzil",
+            ["محفل"] = "mahfil",
+            ["قسمت"] = "qismat",
+            ["مقدر"] = "muqaddar",
+            ["نصیب"] = "naseeb",
+            ["تقدیر"] = "taqdeer",
+            ["سکون"] = "sukoon",
+            ["جنون"] = "junoon",
+            ["فریب"] = "fareb",
+            ["موسم"] = "mausam",
+            ["بارش"] = "baarish",
+            ["بادل"] = "baadal",
+            ["چاند"] = "chaand",
+            ["آسمان"] = "aasmaan",
+            ["زمین"] = "zameen",
+            ["پانی"] = "paani",
+            ["شام"] = "shaam",
+            ["صبح"] = "subah",
+            ["نام"] = "naam",
+            ["کام"] = "kaam",
+            ["شہر"] = "shehr",
+            ["سانس"] = "saans",
+            ["سانسیں"] = "saansein",
+            ["دھڑکن"] = "dhadkan",
+            ["جسم"] = "jism",
+            ["رسم"] = "rasm",
+            ["اسم"] = "ism",
+            ["ذکر"] = "zikr",
+            ["فکر"] = "fikr",
+            ["شکر"] = "shukr",
+            ["صبر"] = "sabr",
+            ["سچ"] = "sach",
+            ["جھوٹ"] = "jhoot",
+            ["بڑا"] = "bada",
+            ["بڑی"] = "badi",
+            ["بڑے"] = "bade",
+            ["چھوٹا"] = "chhota",
+            ["پورا"] = "poora",
+            ["پوری"] = "poori",
+            ["پورے"] = "poore",
+            ["اچھا"] = "achha",
+            ["اچھی"] = "achhi",
+            ["اچھے"] = "achhe",
+            ["برا"] = "bura",
+            ["بری"] = "buri",
+            ["برے"] = "bure",
+            ["آخری"] = "aakhiri",
+            ["پہلا"] = "pehla",
+            ["پہلی"] = "pehli",
+            ["پہلے"] = "pehle",
+            ["چاہت"] = "chahat",
+            ["چاہیے"] = "chahiye",
+            ["گھر"] = "ghar",
+            ["در"] = "dar",
+            ["تھم"] = "tham",
+            ["سچا"] = "sacha",
+            ["جھوٹا"] = "jhoota",
+            ["روح"] = "rooh",
+            ["دعا"] = "dua",
+            ["دعائیں"] = "duaein",
+            ["وفائیں"] = "wafaein",
+            ["سزا"] = "saza",
+            ["مزا"] = "maza",
+            ["دوا"] = "dawa",
+            ["آگ"] = "aag",
+            ["پھول"] = "phool",
+            ["کانٹے"] = "kaante",
+            ["کوئی"] = "koi"
         };
+
+        private static readonly (string Urdu, string Roman, int MinStem)[] UrduSuffixes =
+        {
+            ("ئیاں", "iyan", 2),
+            ("ئیں", "ein", 1),
+            ("یاں", "iyan", 2),
+            ("یں", "ein", 2),
+            ("وں", "on", 2),
+            ("ئے", "ye", 1),
+            ("ائی", "ai", 2),
+            ("اؤ", "ao", 2)
+        };
+
+        private static readonly HashSet<string> UrduCodaClusters = new(StringComparer.Ordinal)
+        {
+            "rd", "nd", "ng", "fz", "qt", "kht", "khs", "rz", "rf", "st", "sht",
+            "nt", "rm", "zm", "ks", "lm", "ql", "rp", "lp", "fs", "pt", "kt",
+            "zb", "rb", "ft", "shq", "sb", "ns", "ld", "rk"
+        };
+
+        private static string NormalizeUrduChars(string text)
+        {
+            var sb = new StringBuilder(text.Length);
+            foreach (char c in text)
+            {
+                switch (c)
+                {
+                    case 'ك': sb.Append('ک'); break;
+                    case 'ي':
+                    case 'ى': sb.Append('ی'); break;
+                    case 'ه':
+                    case 'ة':
+                    case 'ۀ': sb.Append('ہ'); break;
+                    case 'أ':
+                    case 'إ':
+                    case 'ٱ': sb.Append('ا'); break;
+                    case 'ؤ': sb.Append('و'); break;
+                    case 'ۓ': sb.Append('ے'); break;
+                    case '،': sb.Append(','); break;
+                    case '؛': sb.Append(';'); break;
+                    case '؟': sb.Append('?'); break;
+                    case '۔': sb.Append('.'); break;
+                    case '\u200C': sb.Append(' '); break; // ZWNJ (word boundary in compound words)
+                    case '\u200D':
+                    case '\u0640': break; // ZWJ / tatweel
+                    default: sb.Append(c); break;
+                }
+            }
+            return sb.ToString();
+        }
+
+        private static string StripUrduDiacritics(string word)
+        {
+            var sb = new StringBuilder(word.Length);
+            foreach (char c in word)
+            {
+                if ((c >= '\u064B' && c <= '\u0652') || c == '\u0670')
+                    continue;
+                sb.Append(c);
+            }
+            return sb.ToString();
+        }
 
         private static string TransliterateUrdu(string input)
         {
-            var sb = new StringBuilder(input.Length * 2);
+            string normalized = NormalizeUrduChars(input);
+            return Regex.Replace(
+                normalized,
+                @"[\u0621-\u0652\u066E-\u06D3\u06D5\u0670]+",
+                m => TransliterateUrduWord(m.Value, true)
+            );
+        }
 
-            for (int i = 0; i < input.Length; i++)
+        private static string TransliterateUrduWord(string word, bool allowAffixes)
+        {
+            string lookup = StripUrduDiacritics(word);
+            if (lookup.Length == 0)
+                return "";
+
+            if (UrduLexicon.TryGetValue(lookup, out string? known))
+                return known;
+
+            if (allowAffixes)
             {
-                char c = input[i];
-                char prev = i > 0 ? input[i - 1] : '\0';
-                char next = i + 1 < input.Length ? input[i + 1] : '\0';
+                if (lookup.StartsWith("بے") && lookup.Length >= 4)
+                    return "be " + TransliterateUrduWord(lookup[2..], true);
 
-                // Handle word-initial 'و' as "w" instead of "o", and 'ی' at word end as "i"
-                if (c == 'و' && (prev == '\0' || char.IsWhiteSpace(prev)))
+                foreach (var (urduSuf, romanSuf, minStem) in UrduSuffixes)
                 {
-                    sb.Append('w');
+                    if (lookup.EndsWith(urduSuf, StringComparison.Ordinal) &&
+                        lookup.Length - urduSuf.Length >= minStem)
+                    {
+                        string stem = lookup[..^urduSuf.Length];
+                        string romanStem = TransliterateUrduWord(stem, false);
+                        if (romanStem.EndsWith("a") && romanSuf.StartsWith("a"))
+                            return romanStem[..^1] + romanSuf;
+                        return romanStem + romanSuf;
+                    }
+                }
+            }
+
+            return TransliterateUrduPhonetic(word);
+        }
+
+        private static string TransliterateUrduPhonetic(string w)
+        {
+            var tokens = new List<UrduToken>(w.Length);
+
+            for (int i = 0; i < w.Length; i++)
+            {
+                char c = w[i];
+
+                // Handle diacritics when present in source text
+                if (c == '\u064E' && tokens.Count > 0) { tokens[^1].ExplicitVowel = "a"; continue; }
+                if (c == '\u0650' && tokens.Count > 0) { tokens[^1].ExplicitVowel = "i"; continue; }
+                if (c == '\u064F' && tokens.Count > 0) { tokens[^1].ExplicitVowel = "u"; continue; }
+                if (c == '\u0652' && tokens.Count > 0) { tokens[^1].HasSukun = true; continue; }
+                if (c == '\u064B') { tokens.Add(new UrduToken { Text = "an", IsVowel = true }); continue; }
+                if (c == '\u0651' && tokens.Count > 0 && tokens[^1].IsConsonant)
+                {
+                    if (tokens[^1].Text.Length == 1)
+                    {
+                        tokens[^1].HasSukun = true;
+                        tokens.Add(new UrduToken { Text = tokens[^1].Text });
+                    }
                     continue;
                 }
-                if (c == 'ی' && (next == '\0' || char.IsWhiteSpace(next) || char.IsPunctuation(next)))
+
+                // Aspiration (do-chashmi he)
+                if (c == 'ھ' && tokens.Count > 0 && tokens[^1].IsConsonant)
                 {
-                    sb.Append('i');
+                    tokens[^1].Text = tokens[^1].Text switch
+                    {
+                        "b" => "bh",
+                        "p" => "ph",
+                        "t" => "th",
+                        "j" => "jh",
+                        "ch" => "chh",
+                        "d" => "dh",
+                        "r" => "rh",
+                        "k" => "kh",
+                        "g" => "gh",
+                        "l" => "lh",
+                        "m" => "mh",
+                        "n" => "nh",
+                        _ => tokens[^1].Text + "h"
+                    };
                     continue;
                 }
 
-                if (UrduMap.TryGetValue(c, out string? mapped))
+                switch (c)
                 {
-                    sb.Append(mapped);
+                    case 'آ':
+                        tokens.Add(new UrduToken { Text = i == 0 ? "aa" : "a", IsVowel = true });
+                        break;
+                    case 'ا':
+                        if (i == 0 && i + 1 < w.Length && w[i + 1] == 'و')
+                        {
+                            tokens.Add(new UrduToken { Text = "o", IsVowel = true });
+                            i++;
+                        }
+                        else
+                        {
+                            tokens.Add(new UrduToken { Text = "a", IsVowel = true });
+                        }
+                        break;
+                    case 'و':
+                        {
+                            bool nextIsAlif = i + 1 < w.Length && (w[i + 1] == 'ا' || w[i + 1] == 'آ');
+                            bool prevIsVowel = tokens.Count > 0 && tokens[^1].IsVowel;
+                            bool isKhwa = i == 1 && w[0] == 'خ';
+                            if (i == 0 || isKhwa || nextIsAlif || prevIsVowel)
+                                tokens.Add(new UrduToken { Text = "w" });
+                            else
+                                tokens.Add(new UrduToken { Text = "o", IsVowel = true });
+                            break;
+                        }
+                    case 'ی':
+                        {
+                            bool nextIsWawAsCons = i + 2 < w.Length && w[i + 1] == 'و' && (w[i + 2] == 'ا' || w[i + 2] == 'آ');
+                            bool nextIsVowelLetter = i + 1 < w.Length &&
+                                (w[i + 1] == 'ا' || w[i + 1] == 'آ' || w[i + 1] == 'ے' || (w[i + 1] == 'و' && !nextIsWawAsCons));
+
+                            if (i == 0 || nextIsVowelLetter)
+                                tokens.Add(new UrduToken { Text = "y" });
+                            else if (i == w.Length - 1)
+                                tokens.Add(new UrduToken { Text = "i", IsVowel = true });
+                            else if (i + 1 < w.Length && w[i + 1] == 'ں')
+                                tokens.Add(new UrduToken { Text = "ei", IsVowel = true });
+                            else
+                                tokens.Add(new UrduToken { Text = "ee", IsVowel = true });
+                            break;
+                        }
+                    case 'ے':
+                        tokens.Add(new UrduToken { Text = "e", IsVowel = true });
+                        break;
+                    case 'ئ':
+                        tokens.Add(new UrduToken { Text = "i", IsVowel = true });
+                        break;
+                    case 'ع':
+                        tokens.Add(new UrduToken { Text = "a", IsVowel = true });
+                        break;
+                    case 'ہ':
+                        if (i == w.Length - 1 && w.Length > 2 && w[i - 1] != 'ا' && w[i - 1] != 'آ')
+                            tokens.Add(new UrduToken { Text = "a", IsVowel = true });
+                        else
+                            tokens.Add(new UrduToken { Text = "h" });
+                        break;
+                    case 'ں':
+                        tokens.Add(new UrduToken { Text = "n", IsNasal = true });
+                        break;
+                    case 'ء':
+                        break;
+                    case 'ب': tokens.Add(new UrduToken { Text = "b" }); break;
+                    case 'پ': tokens.Add(new UrduToken { Text = "p" }); break;
+                    case 'ت':
+                    case 'ٹ':
+                    case 'ط': tokens.Add(new UrduToken { Text = "t" }); break;
+                    case 'ث':
+                    case 'س':
+                    case 'ص': tokens.Add(new UrduToken { Text = "s" }); break;
+                    case 'ج': tokens.Add(new UrduToken { Text = "j" }); break;
+                    case 'چ': tokens.Add(new UrduToken { Text = "ch" }); break;
+                    case 'ح': tokens.Add(new UrduToken { Text = "h" }); break;
+                    case 'خ': tokens.Add(new UrduToken { Text = "kh" }); break;
+                    case 'د':
+                    case 'ڈ': tokens.Add(new UrduToken { Text = "d" }); break;
+                    case 'ذ':
+                    case 'ز':
+                    case 'ض':
+                    case 'ظ': tokens.Add(new UrduToken { Text = "z" }); break;
+                    case 'ر':
+                    case 'ڑ': tokens.Add(new UrduToken { Text = "r" }); break;
+                    case 'ژ': tokens.Add(new UrduToken { Text = "zh" }); break;
+                    case 'ش': tokens.Add(new UrduToken { Text = "sh" }); break;
+                    case 'غ': tokens.Add(new UrduToken { Text = "gh" }); break;
+                    case 'ف': tokens.Add(new UrduToken { Text = "f" }); break;
+                    case 'ق': tokens.Add(new UrduToken { Text = "q" }); break;
+                    case 'ک': tokens.Add(new UrduToken { Text = "k" }); break;
+                    case 'گ': tokens.Add(new UrduToken { Text = "g" }); break;
+                    case 'ل': tokens.Add(new UrduToken { Text = "l" }); break;
+                    case 'م': tokens.Add(new UrduToken { Text = "m" }); break;
+                    case 'ن': tokens.Add(new UrduToken { Text = "n" }); break;
+                    default:
+                        tokens.Add(new UrduToken { Text = c.ToString(), IsVowel = true });
+                        break;
+                }
+            }
+
+            // Schwa insertion with Urdu syllable & coda-cluster rules
+            var sb = new StringBuilder(tokens.Count * 2);
+            bool lastEmittedVowel = false;
+
+            for (int i = 0; i < tokens.Count; i++)
+            {
+                var tok = tokens[i];
+
+                if (tok.IsVowel)
+                {
+                    if (sb.Length > 0 && sb[^1] == 'a' && tok.Text == "a")
+                        continue;
+                    sb.Append(tok.Text);
+                    lastEmittedVowel = true;
                     continue;
                 }
 
-                sb.Append(c);
+                if (tok.IsNasal)
+                {
+                    sb.Append(tok.Text);
+                    lastEmittedVowel = true;
+                    continue;
+                }
+
+                sb.Append(tok.Text);
+
+                if (tok.ExplicitVowel != null)
+                {
+                    sb.Append(tok.ExplicitVowel);
+                    lastEmittedVowel = true;
+                    continue;
+                }
+
+                if (tok.HasSukun)
+                {
+                    lastEmittedVowel = false;
+                    continue;
+                }
+
+                bool nextIsCons = i + 1 < tokens.Count && tokens[i + 1].IsConsonant;
+                if (!nextIsCons)
+                {
+                    lastEmittedVowel = false;
+                    continue;
+                }
+
+                bool isFinalPair = (i == tokens.Count - 2);
+                if (isFinalPair && tokens.Count >= 3 &&
+                    UrduCodaClusters.Contains(tok.Text + tokens[i + 1].Text))
+                {
+                    lastEmittedVowel = false;
+                    continue;
+                }
+
+                // Closed mid-word syllable (e.g. tan-ha, pakar-ta, man-zal, mat-lab)
+                if (!isFinalPair && lastEmittedVowel && i + 2 < tokens.Count)
+                {
+                    lastEmittedVowel = false;
+                    continue;
+                }
+
+                sb.Append('a');
+                lastEmittedVowel = true;
             }
 
             return sb.ToString();
         }
 
-        private static readonly Dictionary<char, string> DevanagariVowels = new()
-        {
-            ['अ'] = "a",
-            ['आ'] = "aa",
-            ['इ'] = "i",
-            ['ई'] = "ee",
-            ['उ'] = "u",
-            ['ऊ'] = "oo",
-            ['ऋ'] = "ri",
-            ['ए'] = "e",
-            ['ऐ'] = "ai",
-            ['ओ'] = "o",
-            ['औ'] = "au"
-        };
 
-        private static readonly Dictionary<char, string> DevanagariMatras = new()
-        {
-            ['ा'] = "aa",
-            ['ि'] = "i",
-            ['ी'] = "ee",
-            ['ु'] = "u",
-            ['ू'] = "oo",
-            ['ृ'] = "ri",
-            ['े'] = "e",
-            ['ै'] = "ai",
-            ['ो'] = "o",
-            ['ौ'] = "au",
-            ['ॉ'] = "o",
-            ['ॅ'] = "e"
-        };
 
-        private static readonly Dictionary<char, string> DevanagariConsonants = new()
-        {
-            ['क'] = "k",
-            ['ख'] = "kh",
-            ['ग'] = "g",
-            ['घ'] = "gh",
-            ['ङ'] = "ng",
-            ['च'] = "ch",
-            ['छ'] = "chh",
-            ['ज'] = "j",
-            ['झ'] = "jh",
-            ['ञ'] = "ny",
-            ['ट'] = "t",
-            ['ठ'] = "th",
-            ['ड'] = "d",
-            ['ढ'] = "dh",
-            ['ण'] = "n",
-            ['त'] = "t",
-            ['थ'] = "th",
-            ['द'] = "d",
-            ['ध'] = "dh",
-            ['न'] = "n",
-            ['प'] = "p",
-            ['फ'] = "ph",
-            ['ब'] = "b",
-            ['भ'] = "bh",
-            ['म'] = "m",
-            ['य'] = "y",
-            ['र'] = "r",
-            ['ल'] = "l",
-            ['व'] = "v",
-            ['श'] = "sh",
-            ['ष'] = "sh",
-            ['स'] = "s",
-            ['ह'] = "h",
-            ['ळ'] = "l",
-            ['\u095E'] = "f", // precomposed फ़
-        };
-
-        private static readonly Dictionary<char, string> NuktaMap = new()
-        {
-            ['क'] = "q",
-            ['ख'] = "kh",
-            ['ग'] = "gh",
-            ['ज'] = "z",
-            ['ड'] = "r",
-            ['ढ'] = "rh",
-            ['फ'] = "f"
-        };
 
         private static string TransliterateToEnglish(string input)
         {
-            if (string.IsNullOrEmpty(input) || !ContainsIndicOrUrduScript(input))
+            if (string.IsNullOrWhiteSpace(input))
                 return input;
 
-            // Convert Urdu first if present
+            try
+            {
+                input = input.Normalize(NormalizationForm.FormC);
+            }
+            catch
+            {
+                // Keep original string if it contains malformed Unicode
+            }
+
             if (ContainsUrduScript(input))
             {
                 input = TransliterateUrdu(input);
-                if (!ContainsIndicOrUrduScript(input))
-                {
-                    if (input.Length > 0 && char.IsLetter(input[0]))
-                        input = char.ToUpper(input[0]) + input[1..];
-                    return input;
-                }
             }
 
-            // Pre-handle Gurmukhi (Punjabi) special marks before normalizing:
-            // \u0A70 (tippi) -> Devanagari anusvara (\u0902)
-            // \u0A71 (addak) -> geminates/doubles next consonant (skipped)
-            input = input.Replace('\u0A70', '\u0902').Replace("\u0A71", "");
+            // Map Bengali, Punjabi, Gujarati, Odia, etc. to Devanagari code points
+            char[] normalizedChars = new char[input.Length];
+            for (int k = 0; k < input.Length; k++)
+            {
+                normalizedChars[k] = NormalizeIndicToDevanagari(input[k]);
+            }
+            input = new string(normalizedChars);
 
-            // Normalize all Indic script characters into Devanagari positions
-            var normalizedChars = new char[input.Length];
+            // Pre-pass for common nukta consonants & your kh/khoo/za preferences
+            input = input
+                .Replace("ख़ू", "khoo").Replace("\u0959ू", "khoo")
+                .Replace("खु", "khoo").Replace("ख़ु", "khoo").Replace("\u0959ु", "khoo")
+                .Replace("ज़ा", "za").Replace("\u095Bा", "za")
+                .Replace("ज़", "z").Replace("\u095B", "z")
+                .Replace("फ़", "f").Replace("\u095E", "f")
+                .Replace("क़", "q").Replace("\u0958", "q")
+                .Replace("ख़", "kh").Replace("\u0959", "kh")
+                .Replace("ग़", "gh").Replace("\u095A", "gh")
+                .Replace("ड़", "d").Replace("\u095C", "d")
+                .Replace("ढ़", "dh").Replace("\u095D", "dh");
+
+            var vowels = new Dictionary<char, string>
+            {
+                ['अ'] = "a",
+                ['आ'] = "a",
+                ['इ'] = "i",
+                ['ई'] = "i",
+                ['उ'] = "u",
+                ['ऊ'] = "oo",
+                ['ऋ'] = "ri",
+                ['ए'] = "e",
+                ['ऐ'] = "ai",
+                ['ओ'] = "o",
+                ['औ'] = "au"
+            };
+
+            var matras = new Dictionary<char, string>
+            {
+                ['ा'] = "a",
+                ['ि'] = "i",
+                ['ी'] = "i",
+                ['ु'] = "u",
+                ['ू'] = "oo",
+                ['ृ'] = "ri",
+                ['े'] = "e",
+                ['ै'] = "ai",
+                ['ो'] = "o",
+                ['ौ'] = "au",
+                ['ॉ'] = "o",
+                ['ॅ'] = "e"
+            };
+
+            var consonants = new Dictionary<char, string>
+            {
+                ['क'] = "k",
+                ['ख'] = "kh",
+                ['ग'] = "g",
+                ['घ'] = "gh",
+                ['ङ'] = "ng",
+                ['च'] = "ch",
+                ['छ'] = "chh",
+                ['ज'] = "j",
+                ['झ'] = "jh",
+                ['ञ'] = "ny",
+                ['ट'] = "t",
+                ['ठ'] = "th",
+                ['ड'] = "d",
+                ['ढ'] = "dh",
+                ['ण'] = "n",
+                ['त'] = "t",
+                ['थ'] = "th",
+                ['द'] = "d",
+                ['ध'] = "dh",
+                ['न'] = "n",
+                ['प'] = "p",
+                ['फ'] = "ph",
+                ['ब'] = "b",
+                ['भ'] = "bh",
+                ['म'] = "m",
+                ['य'] = "y",
+                ['र'] = "r",
+                ['ल'] = "l",
+                ['व'] = "v",
+                ['श'] = "sh",
+                ['ष'] = "sh",
+                ['स'] = "s",
+                ['ह'] = "h",
+                ['ळ'] = "l",
+                ['\u095E'] = "f"
+            };
+
+            const char halant = '्';
+            const char nukta = '़';
+            var labials = new HashSet<char> { 'प', 'फ', 'ब', 'भ', 'म' };
+
+            var sb = new StringBuilder(input.Length * 2);
+
             for (int i = 0; i < input.Length; i++)
             {
-                normalizedChars[i] = NormalizeIndicToDevanagari(input[i]);
-            }
-            string text = new string(normalizedChars);
+                char c = input[i];
 
-            var sb = new StringBuilder(text.Length * 2);
+                if (c == halant || c == nukta)
+                    continue;
 
-            for (int i = 0; i < text.Length; i++)
-            {
-                char c = text[i];
-                char next = i + 1 < text.Length ? text[i + 1] : '\0';
-
-                // Consonants
-                if (DevanagariConsonants.TryGetValue(c, out string? cons))
+                if (vowels.TryGetValue(c, out var v))
                 {
-                    // Handle combining nukta (़)
-                    if (next == '\u093C' && NuktaMap.TryGetValue(c, out string? nuktaCons))
-                    {
-                        cons = nuktaCons;
-                        i++;
-                        next = i + 1 < text.Length ? text[i + 1] : '\0';
-                    }
-
-                    sb.Append(cons);
-
-                    // Halant / virama suppresses the inherent 'a'
-                    if (next == '\u094D')
-                    {
-                        i++;
-                        continue;
-                    }
-
-                    // Explicit vowel sign (matra)
-                    if (DevanagariMatras.TryGetValue(next, out string? matra))
-                    {
-                        sb.Append(matra);
-                        i++;
-                        continue;
-                    }
-
-                    // Drop inherent 'a' at the end of a word (schwa deletion)
-                    bool isWordEnd =
-                        next == '\0' ||
-                        char.IsWhiteSpace(next) ||
-                        char.IsPunctuation(next);
-
-                    if (!isWordEnd)
-                    {
-                        sb.Append('a');
-                    }
+                    sb.Append(v);
                     continue;
                 }
 
-                // Independent vowels
-                if (DevanagariVowels.TryGetValue(c, out string? vowel))
+                if (c == 'ं' || c == 'ँ')
                 {
-                    sb.Append(vowel);
+                    char next = i + 1 < input.Length ? input[i + 1] : '\0';
+                    sb.Append(labials.Contains(next) ? 'm' : 'n');
                     continue;
                 }
 
-                // Nasalization & visarga
-                if (c == '\u0902' || c == '\u0901') // ं / ँ
-                {
-                    bool useM = next == 'प' || next == 'फ' || next == 'ब' || next == 'भ' || next == 'म';
-                    sb.Append(useM ? 'm' : 'n');
-                    continue;
-                }
-                if (c == '\u0903') // ः
+                if (c == 'ः')
                 {
                     sb.Append('h');
                     continue;
                 }
 
-                // Devanagari danda (। / ॥)
-                if (c == '\u0964' || c == '\u0965')
+                if (consonants.TryGetValue(c, out var cons))
+                {
+                    sb.Append(cons);
+
+                    int nextIdx = i + 1;
+                    if (nextIdx < input.Length && input[nextIdx] == nukta)
+                        nextIdx++;
+
+                    char next = nextIdx < input.Length ? input[nextIdx] : '\0';
+
+                    if (matras.TryGetValue(next, out var m))
+                    {
+                        sb.Append(m);
+                        i = nextIdx;
+                    }
+                    else if (next == halant)
+                    {
+                        i = nextIdx;
+                    }
+                    else
+                    {
+                        // Add inherent 'a' only if NOT at the end of a word
+                        bool isWordEnd = next == '\0' || !IsDevanagariLetter(next);
+                        if (!isWordEnd)
+                        {
+                            sb.Append('a');
+                        }
+                    }
+
                     continue;
+                }
+
+                if (matras.TryGetValue(c, out var strayMatra))
+                {
+                    sb.Append(strayMatra);
+                    continue;
+                }
 
                 sb.Append(c);
             }
 
             string result = sb.ToString();
 
-            if (result.Length > 0 && char.IsLetter(result[0]))
-                result = char.ToUpper(result[0]) + result[1..];
+            // Common English spelling conventions
+            result = Regex.Replace(
+                result,
+                @"\bham\b",
+                "hum",
+                RegexOptions.IgnoreCase
+            );
 
             result = Regex.Replace(
                 result,
                 @"\bish(a?[kq])\b",
-                m => char.IsUpper(m.Value[0]) ? "Ishq" : "ishq",
+                "ishq",
                 RegexOptions.IgnoreCase
             );
 
+            // Capitalize first letter of the line and after sentence endings
+            if (!string.IsNullOrEmpty(result))
+            {
+                result = Regex.Replace(
+                    result,
+                    @"(^|[.!?]\s+)([a-z])",
+                    m => m.Groups[1].Value + char.ToUpper(m.Groups[2].Value[0])
+                );
+            }
+
             return result;
+
+            static bool IsDevanagariLetter(char ch) =>
+                ch >= '\u0900' && ch <= '\u097F' && ch != '।';
         }
 
         private static LyricLine[] ExtractLyricsFromJson(JsonElement el)
@@ -2769,6 +3451,22 @@ namespace AuraNotch.App
                 return false;
 
             return a == b || a.Contains(b) || b.Contains(a);
+        }
+
+        private static int GetScriptPriority(LyricLine[] lines)
+        {
+            int urduCount = 0;
+            int indicCount = 0;
+
+            foreach (var line in lines)
+            {
+                if (ContainsUrduScript(line.Text)) urduCount++;
+                else if (ContainsIndicOrUrduScript(line.Text)) indicCount++;
+            }
+
+            if (urduCount > 0) return 1;  // Fallback: Urdu omits short vowels
+            if (indicCount > 0) return 2; // Better: Devanagari/Indic writes every vowel
+            return 3;                     // Best: Already Latin / Romanized
         }
 
         private void RequestLyricsForTrack(string sourceId, string title, string artist, double durationSeconds)
@@ -2813,6 +3511,8 @@ namespace AuraNotch.App
             _ = Task.Run(async () =>
             {
                 LyricLine[] result = Array.Empty<LyricLine>();
+                LyricLine[] urduFallback = Array.Empty<LyricLine>();
+                bool fetchFailed = false;
 
                 try
                 {
@@ -2843,7 +3543,7 @@ namespace AuraNotch.App
                     string trackEnc = Uri.EscapeDataString(cleanTitle);
                     string artistEnc = Uri.EscapeDataString(cleanArtist);
 
-                    // 1. Exact match on LRCLIB (keep it even if Indic/Urdu — TransliterateToEnglish handles it)
+                    // 1. Exact match on LRCLIB (hold Urdu as fallback so Step 2 can look for Romanized/Devanagari)
                     string url = $"https://lrclib.net/api/get?track_name={trackEnc}&artist_name={artistEnc}";
                     if (durationSeconds > 0)
                         url += $"&duration={Math.Round(durationSeconds)}";
@@ -2865,9 +3565,15 @@ namespace AuraNotch.App
                         {
                             result = ExtractLyricsFromJson(el);
                         }
+
+                        if (result.Length > 0 && GetScriptPriority(result) == 1)
+                        {
+                            urduFallback = result;
+                            result = Array.Empty<LyricLine>();
+                        }
                     }
 
-                    // 2. Search LRCLIB only if exact match failed — strictly filter by title, artist, and duration
+                    // 2. Search LRCLIB — filter by title/artist/duration and prefer Latin > Devanagari > Urdu
                     if (result.Length == 0)
                     {
                         string searchQuery = string.IsNullOrWhiteSpace(cleanArtist)
@@ -2908,15 +3614,17 @@ namespace AuraNotch.App
 
                                         bool titleMatches = IsTrackMatch(cleanTitle, candTitle);
                                         bool artistMatches = string.IsNullOrWhiteSpace(cleanArtist) || IsTrackMatch(cleanArtist, candArtist);
+                                        int scriptPriority = GetScriptPriority(lines);
 
-                                        return new { lines, hasSynced, durDiff, titleMatches, artistMatches };
+                                        return new { lines, hasSynced, durDiff, titleMatches, artistMatches, scriptPriority };
                                     })
                                     .Where(x => x.lines.Length > 0 && x.titleMatches && (isBrowserSource || x.artistMatches))
                                     // Allow a wider duration gap for YouTube music videos (intros/outros)
                                     .Where(x => durationSeconds <= 0 || isBrowserSource || x.durDiff <= 5.0)
-                                    // Prefer artist match first, then synced lyrics, then closest duration
+                                    // Prefer artist match, then synced, then script (Latin > Indic > Urdu), then closest duration
                                     .OrderByDescending(x => x.artistMatches)
                                     .ThenByDescending(x => x.hasSynced)
+                                    .ThenByDescending(x => x.scriptPriority)
                                     .ThenBy(x => x.durDiff)
                                     .FirstOrDefault();
 
@@ -2930,10 +3638,10 @@ namespace AuraNotch.App
                     }
 
                     // 3. Final fallback: plain lyrics from lyrics.ovh (no timing to drift)
-                    if (result.Length == 0 && !string.IsNullOrWhiteSpace(artist))
+                    if (result.Length == 0 && !string.IsNullOrWhiteSpace(cleanArtist))
                     {
                         string ovhUrl =
-                            $"https://api.lyrics.ovh/v1/{Uri.EscapeDataString(artist.Trim())}/{Uri.EscapeDataString(cleanTitle)}";
+                            $"https://api.lyrics.ovh/v1/{Uri.EscapeDataString(cleanArtist)}/{Uri.EscapeDataString(cleanTitle)}";
                         HttpResponseMessage ovhResp = await lyricsHttp.GetAsync(ovhUrl);
 
                         if (ovhResp.IsSuccessStatusCode)
@@ -2952,9 +3660,17 @@ namespace AuraNotch.App
                             }
                         }
                     }
+
+                    // Restore Urdu fallback if nothing better was found (or if Urdu is synced and fallback is plain)
+                    if (urduFallback.Length > 0 &&
+                        (result.Length == 0 || (urduFallback[0].Time >= 0 && result[0].Time < 0)))
+                    {
+                        result = urduFallback;
+                    }
                 }
                 catch (Exception ex)
                 {
+                    fetchFailed = true;
                     System.Diagnostics.Debug.WriteLine("Lyrics fetch error: " + ex.Message);
                 }
 
@@ -2965,7 +3681,11 @@ namespace AuraNotch.App
                     {
                         line.Text = TransliterateToEnglish(line.Text);
                     }
-                    lyricsCache[key] = result;
+
+                    if (!fetchFailed)
+                    {
+                        lyricsCache[key] = result;
+                    }
 
                     if (lastSentLyricsKey == key)
                     {

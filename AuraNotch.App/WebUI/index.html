@@ -88,14 +88,15 @@
 
 								.notch {
 								position: relative;
-								width: var(--bar-width);
-								height: var(--bar-height);
+								width: calc(var(--bar-width) / var(--notch-scale));
+								height: calc(var(--bar-height) / var(--notch-scale));
 								margin: 0 auto;
 								flex-shrink: 0;
 
 								background: #000;
-								border-radius: 2px;
+								border-radius: calc(2px / var(--notch-scale));
 								overflow: hidden;
+								transform: scale(var(--notch-scale));
 								transform-origin: top center;
 
 								box-shadow: inset 0 0 0 0 rgba(255, 255, 255, 0);
@@ -940,7 +941,7 @@
 
 								.timeline-wrap {
 								position: relative;
-								height: var(--bar-height);
+								height: calc(var(--bar-height) / var(--notch-scale));
 								display: flex;
 								align-items: center;
 								transition: height var(--morph-duration) var(--spring);
@@ -948,7 +949,7 @@
 
 								.timeline-bar {
 								width: 100%;
-								height: var(--bar-height);
+								height: calc(var(--bar-height) / var(--notch-scale));
 								background: #000;
 								border-radius: 999px;
 								overflow: hidden;
@@ -1098,7 +1099,8 @@
 								right: 0;
 								bottom: 0;
 								width: 54%;
-								padding: 46px 0 46px 12px;
+								padding: 46px 18px 46px 12px;
+								/* keep everything else below */
 
 								overflow-x: hidden;
 								overflow-y: auto;
@@ -1788,49 +1790,50 @@
 			}
 			
 				function renderLyricsForActiveSource() {
-	if (!activeSourceId) {
-		currentLyrics = [];
-		activeLyricIndex = -1;
-		lyricsPanel.innerHTML = '<div class="lyric-line near">Lyrics not available</div>';
-			return;
-			}
+					if (!activeSourceId) {
+						currentLyrics = [];
+						activeLyricIndex = -1;
+						lyricsPanel.innerHTML = '<div class="lyric-line near">Lyrics not available</div>';
+				return;
+				}
 
-			const saved = lyricsBySource.get(activeSourceId);
-			if (!saved) {
-			currentLyrics = [];
-			activeLyricIndex = -1;
-			lyricsPanel.innerHTML = '<div class="lyric-line near">Lyrics not available</div>';
-			return;
-			}
+				const saved = lyricsBySource.get(activeSourceId);
+				if (!saved) {
+				currentLyrics = [];
+				activeLyricIndex = -1;
+				lyricsPanel.innerHTML = '<div class="lyric-line">Waiting for lyrics...</div>';
+				return;
+				}	
 
-			setSyncedLyrics(saved.lines, saved.status, activeSourceId);
-			}
 
-			function renderActiveLyrics(lines) {
-			if (!Array.isArray(lines) || lines.length === 0) return;
+				setSyncedLyrics(saved.lines, saved.status, activeSourceId);
+				}
 
-			lyricsPanel.innerHTML = "";
-			lines.forEach(item => {
-			const div = document.createElement("div");
-			div.className = "lyric-line" + (item.state ? " " + item.state : "");
-			div.textContent = typeof item === "string" ? item : item.text;
-			lyricsPanel.appendChild(div);
-			});
-			}
+				function renderActiveLyrics(lines) {
+				if (!Array.isArray(lines) || lines.length === 0) return;
 
-			let renderedLyrics = null; // what the lyrics panel currently shows
+				lyricsPanel.innerHTML = "";
+				lines.forEach(item => {
+				const div = document.createElement("div");
+				div.className = "lyric-line" + (item.state ? " " + item.state : "");
+				div.textContent = typeof item === "string" ? item : item.text;
+				lyricsPanel.appendChild(div);
+				});
+				}
 
-			function setSyncedLyrics(lines, status, sourceId) {
-			const targetId = sourceId || activeSourceId;
-			const safeLines = Array.isArray(lines) ? lines : [];
-			const safeStatus = status || (safeLines.length > 0 ? "ready" : "empty");
+				let renderedLyrics = null; // what the lyrics panel currently shows
 
-			if (targetId) {
-			lyricsBySource.set(targetId, { lines: safeLines, status: safeStatus });
-			}
+				function setSyncedLyrics(lines, status, sourceId) {
+				const targetId = sourceId || activeSourceId;
+				const safeLines = Array.isArray(lines) ? lines : [];
+				const safeStatus = status || (safeLines.length > 0 ? "ready" : "empty");
 
-			// Only update the screen if this belongs to the currently selected source
-			if (targetId && targetId !== activeSourceId) return;
+				if (targetId) {
+				lyricsBySource.set(targetId, { lines: safeLines, status: safeStatus });
+				}
+
+				// Only update the screen if this belongs to the currently selected source
+				if (targetId && targetId !== activeSourceId) return;
 
 			// Don't rebuild unchanged lines: a new element under the cursor replays the hover fade
 			if (renderedLyrics &&
