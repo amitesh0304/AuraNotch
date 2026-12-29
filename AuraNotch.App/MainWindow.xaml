@@ -4,7 +4,7 @@
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         Title="AuraNotch"
         Width="780"
-        Height="280"
+        Height="320"
         WindowStyle="None"
         ResizeMode="NoResize"
         AllowsTransparency="True"
